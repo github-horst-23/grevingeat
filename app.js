@@ -1,0 +1,431 @@
+import {connectCloud} from './cloud.js';
+
+const categories = ['Backen', 'Vorspeise', 'Suppe', 'Hauptgang', 'Dessert', 'Snack'];
+const $ = selector => document.querySelector(selector);
+const key = 'grevingeat.recipes.v1';
+const read = (name, fallback) => {
+  try { return JSON.parse(localStorage.getItem(name)) ?? fallback; }
+  catch { return fallback; }
+};
+let localRecipes = read(key, []);
+let recipes = localRecipes;
+const cloud = connectCloud(items => {
+  recipes = items ?? localRecipes;
+  if (page === 'detail' || page === 'editor') go('all');
+  else if (page === 'all' || page === 'favorites') renderList();
+});
+let page = 'all';
+let current = null;
+let portions = 1;
+let cooking = false;
+let wakeLock = null;
+let wakePending = false;
+let editId = null;
+let source = '';
+let editorVersion = 0;
+let checked = new Set();
+
+function node(tag, text, className) {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+function button(text, action, className) {
+  const element = node('button', text, className);
+  element.type = 'button';
+  element.addEventListener('click', action);
+  return element;
+}
+async function persist(next, status = $('#globalStatus')) {
+  if (cloud.active) {
+    try {
+      await cloud.save(recipes, next);
+      recipes = next;
+      status.textContent = '';
+      return true;
+    } catch (error) {
+      status.textContent = error.message;
+      return false;
+    }
+  }
+  try {
+    localStorage.setItem(key, JSON.stringify(next));
+    localRecipes = next;
+    recipes = next;
+    status.textContent = '';
+    return true;
+  } catch {
+    status.textContent = 'Das Rezept konnte auf diesem Gerät nicht gespeichert werden.';
+    return false;
+  }
+}
+for (const category of categories) {
+  $('#filter').add(new Option(category, category));
+  $('#recipeForm').elements.category.add(new Option(category, category));
+}
+function go(next) {
+  editorVersion++;
+  page = next;
+  for (const id of ['collection', 'settings', 'detail', 'editor']) {
+    $('#' + id).hidden = id !== (['all', 'favorites'].includes(page) ? 'collection' : page);
+  }
+  for (const tab of document.querySelectorAll('[data-page]')) {
+    if (tab.dataset.page === page) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  }
+  if (page !== 'detail') {
+    cooking = false;
+    stopWake();
+  }
+  $('#globalStatus').textContent = '';
+  setMenu(false);
+  if (page === 'all' || page === 'favorites') renderList();
+}
+async function toggleFavorite(recipe, control) {
+  const next = {...recipe, favorite: !recipe.favorite};
+  if (!await persist(recipes.map(item => item.id === recipe.id ? next : item))) return;
+  if (page === 'favorites') renderList();
+  else {
+    if (current?.id === recipe.id) current = next;
+    paintFavorite(control, next);
+  }
+}
+function paintFavorite(control, recipe) {
+  control.textContent = recipe.favorite ? '★' : '☆';
+  control.setAttribute('aria-pressed', String(recipe.favorite));
+  control.setAttribute('aria-label', 'Favorit · ' + recipe.title);
+}
+function favoriteButton(recipe) {
+  const control = button('', () => toggleFavorite(recipes.find(item => item.id === recipe.id), control), 'favorite');
+  paintFavorite(control, recipe);
+  return control;
+}
+function renderList() {
+  $('#heading').textContent = page === 'favorites' ? 'Favoriten' : 'Rezeptsammlung';
+  const query = $('#search').value.trim().toLocaleLowerCase('de');
+  const category = $('#filter').value;
+  const matches = recipes.filter(item => (!category || item.category === category)
+    && (page !== 'favorites' || item.favorite)
+    && [item.title, ...item.ingredients.map(row => row.name)].some(text => text.toLocaleLowerCase('de').includes(query)));
+  const cards = $('#cards');
+  cards.replaceChildren();
+  for (const recipe of matches) {
+    const card = node('article', undefined, 'card');
+    const title = node('h2');
+    title.append(button(recipe.title, () => openRecipe(recipe.id), 'open'));
+    const info = node('div');
+    info.append(title, node('small', recipe.category + ' · ' + recipe.servings + ' Portionen'));
+    card.append(info, favoriteButton(recipe));
+    cards.append(card);
+  }
+  if (!matches.length) cards.append(node('p', recipes.length ? 'Keine passenden Rezepte.' : 'Deine Rezeptsammlung ist noch leer.', 'panel muted'));
+}
+function parseAmount(input) {
+  const text = input.trim().replaceAll(',', '.');
+  const mixed = text.match(/^(?:(\d+)\s+)?(\d+)\/(\d+)$/);
+  if (mixed && +mixed[3]) return +(mixed[1] || 0) + +mixed[2] / +mixed[3];
+  return /^\d*\.?\d+$/.test(text) && Number.isFinite(+text) ? +text : null;
+}
+function openRecipe(id) {
+  current = recipes.find(item => item.id === id);
+  portions = current.servings;
+  checked = new Set();
+  go('detail');
+  cooking = $('#defaultWake').checked;
+  renderDetail();
+  if (cooking) startWake();
+}
+function renderDetail() {
+  const recipe = current;
+  const box = $('#detail');
+  const toolbar = node('div', undefined, 'actions');
+  toolbar.append(button('← Rezepte', () => go('all')), favoriteButton(recipe), button('Bearbeiten', () => edit(recipe)), button('Löschen', async () => {
+    if (confirm('„' + recipe.title + '“ löschen?') && await persist(recipes.filter(item => item.id !== recipe.id))) go('all');
+  }, 'danger'));
+  const panel = node('div', undefined, 'panel');
+  const amounts = node('ul');
+  const output = node('output');
+  output.setAttribute('aria-live', 'polite');
+  const minus = button('−', () => changePortions(-1));
+  const plus = button('+', () => changePortions(1));
+  minus.setAttribute('aria-label', 'Eine Portion weniger');
+  plus.setAttribute('aria-label', 'Eine Portion mehr');
+  function changePortions(delta) {
+    portions += delta;
+    minus.disabled = portions === 1;
+    plus.disabled = portions === 999;
+    output.textContent = portions + (portions === 1 ? ' Portion' : ' Portionen');
+    recipe.ingredients.forEach((row, index) => {
+      const quantity = row.amount === null ? row.note : new Intl.NumberFormat('de-DE', {maximumSignificantDigits: 7, maximumFractionDigits: 4}).format(row.amount * portions / recipe.servings);
+      amounts.children[index].querySelector('span').textContent = [quantity, row.unit, row.name].filter(Boolean).join(' ');
+    });
+  }
+  recipe.ingredients.forEach((row, index) => {
+    const line = node('li');
+    const label = node('label', undefined, 'toggle');
+    const tick = node('input');
+    tick.type = 'checkbox';
+    tick.checked = checked.has(index);
+    label.classList.toggle('checked', tick.checked);
+    tick.onchange = () => {
+      if (tick.checked) checked.add(index);
+      else checked.delete(index);
+      label.classList.toggle('checked', tick.checked);
+    };
+    label.append(tick, node('span'));
+    line.append(label);
+    amounts.append(line);
+  });
+  changePortions(0);
+  const scale = node('div', undefined, 'servings');
+  scale.append(minus, output, plus);
+  const wake = node('input');
+  wake.type = 'checkbox';
+  wake.checked = cooking;
+  wake.setAttribute('role', 'switch');
+  wake.onchange = () => {
+    cooking = wake.checked;
+    if (cooking) startWake();
+    else {
+      stopWake();
+      $('#wakeStatus').textContent = '';
+    }
+  };
+  const wakeLabel = node('label', undefined, 'toggle');
+  wakeLabel.append(wake, node('span', 'Kochmodus · Display anlassen'));
+  const wakeStatus = node('p', '', 'muted');
+  wakeStatus.id = 'wakeStatus';
+  wakeStatus.setAttribute('role', 'status');
+  panel.append(wakeLabel, wakeStatus, node('h2', 'Zutaten'), scale, amounts);
+  const steps = node('div', undefined, 'panel');
+  const ordered = node('ol');
+  recipe.steps.forEach(step => ordered.append(node('li', step)));
+  steps.append(node('h2', 'Schritte'), ordered);
+  box.replaceChildren(toolbar, node('h1', recipe.title), node('p', recipe.category, 'muted'), panel, steps);
+  if (/^https?:\/\//i.test(recipe.source)) {
+    const link = node('a', 'Rezeptquelle öffnen');
+    link.href = recipe.source;
+    link.rel = 'noopener noreferrer';
+    link.target = '_blank';
+    box.append(link);
+  }
+}
+async function startWake() {
+  if (!cooking || page !== 'detail' || document.hidden || wakeLock || wakePending) return;
+  const status = $('#wakeStatus');
+  if (!navigator.wakeLock) {
+    status.textContent = 'Der Browser unterstützt diese Funktion hier nicht.';
+    return;
+  }
+  wakePending = true;
+  try {
+    const lock = await navigator.wakeLock.request('screen');
+    if (!cooking || page !== 'detail') {
+      await lock.release();
+      return;
+    }
+    wakeLock = lock;
+    $('#wakeStatus').textContent = 'Das Display bleibt an.';
+    lock.addEventListener('release', () => {
+      if (wakeLock === lock) {
+        wakeLock = null;
+        if (cooking && page === 'detail') $('#wakeStatus').textContent = 'Das Display wird derzeit nicht wachgehalten.';
+      }
+    });
+  } catch {
+    if (cooking && page === 'detail') $('#wakeStatus').textContent = 'Das Display kann derzeit nicht wachgehalten werden.';
+  } finally { wakePending = false; }
+}
+function stopWake() {
+  const lock = wakeLock;
+  wakeLock = null;
+  lock?.release().catch(() => {});
+}
+document.addEventListener('visibilitychange', startWake);
+$('#defaultWake').checked = read('grevingeat.defaultWake', false);
+$('#defaultWake').onchange = event => {
+  try { localStorage.setItem('grevingeat.defaultWake', JSON.stringify(event.target.checked)); }
+  catch { $('#globalStatus').textContent = 'Die Einstellung konnte nicht gespeichert werden.'; }
+};
+function addIngredient({amount = null, unit = '', name = '', note = ''} = {}) {
+  const row = $('#ingredientRow').content.firstElementChild.cloneNode(true);
+  const [quantity, measure, ingredient] = row.querySelectorAll('input');
+  quantity.value = amount === null ? note : String(amount).replace('.', ',');
+  measure.value = unit;
+  ingredient.value = name;
+  row.querySelector('button').onclick = () => row.remove();
+  $('#ingredients').append(row);
+}
+const form = $('#recipeForm');
+function fill(recipe) {
+  form.elements.title.value = recipe.title || '';
+  form.elements.category.value = categories.includes(recipe.category) ? recipe.category : '';
+  form.elements.servings.value = recipe.servings || '';
+  form.elements.steps.value = (recipe.steps || []).join('\n');
+  source = recipe.source || '';
+  $('#ingredients').replaceChildren();
+  if (recipe.ingredients?.length) recipe.ingredients.forEach(addIngredient);
+  else addIngredient();
+}
+function edit(recipe) {
+  go('editor');
+  editId = recipe?.id ?? null;
+  $('#editorHeading').textContent = recipe ? 'Rezept bearbeiten' : 'Rezept hinzufügen';
+  $('#imports').hidden = Boolean(recipe);
+  $('#importStatus').textContent = '';
+  $('#editError').textContent = '';
+  $('#linkImport').reset();
+  $('#photoImport').reset();
+  fill(recipe ?? {category: 'Hauptgang', servings: 4});
+}
+form.onsubmit = async event => {
+  event.preventDefault();
+  const title = form.elements.title.value.trim();
+  const steps = form.elements.steps.value.split('\n').map(step => step.trim()).filter(Boolean);
+  const ingredients = [...$('#ingredients').children].map(row => {
+    const [quantity, unit, name] = [...row.querySelectorAll('input')].map(input => input.value.trim());
+    return {amount: parseAmount(quantity), note: quantity, unit, name};
+  }).filter(row => row.name);
+  if (!title || !steps.length || !ingredients.length) {
+    $('#editError').textContent = 'Bitte Titel, mindestens eine Zutat und einen Schritt eingeben.';
+    return;
+  }
+  const existing = recipes.find(recipe => recipe.id === editId);
+  const recipe = {id: editId ?? crypto.randomUUID(), title, category: form.elements.category.value,
+    servings: +form.elements.servings.value, ingredients, steps, source, favorite: existing?.favorite ?? false};
+  const updated = existing ? recipes.map(item => item.id === editId ? recipe : item) : [recipe, ...recipes];
+  const version = editorVersion;
+  if (await persist(updated, $('#editError'))) {
+    if (version === editorVersion) openRecipe(recipe.id);
+    else if (page === 'all' || page === 'favorites') renderList();
+  }
+};
+async function runImport(event, buildPayload) {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('button');
+  const status = $('#importStatus');
+  const version = ++editorVersion;
+  button.disabled = true;
+  status.textContent = 'Rezept wird gelesen …';
+  try {
+    const payload = await buildPayload();
+    let data;
+    if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+      const response = await fetch('./api/import', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)});
+      data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Import fehlgeschlagen.');
+    } else {
+      data = await cloud.importRecipe(payload);
+    }
+    if (version === editorVersion) {
+      fill(data);
+      status.textContent = 'Importiert. Bitte Zutaten, Schritte und Portionszahl vor dem Speichern prüfen.';
+    }
+  } catch (error) {
+    if (version === editorVersion) status.textContent = 'Import fehlgeschlagen. ' + error.message;
+  } finally { button.disabled = false; }
+}
+$('#linkImport').onsubmit = event => {
+  const url = event.currentTarget.elements.url.value;
+  runImport(event, () => ({url}));
+};
+$('#photoImport').onsubmit = event => {
+  const files = [...event.currentTarget.elements.images.files];
+  runImport(event, async () => {
+    if (files.length > 5 || files.reduce((sum, file) => sum + file.size, 0) > 8_000_000) {
+      throw new Error('Bitte höchstens fünf Bilder mit insgesamt bis zu 8 MB auswählen.');
+    }
+    return {images: await Promise.all(files.map(file => new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('Das Bild konnte nicht gelesen werden.'));
+      reader.readAsDataURL(file);
+    })))};
+  });
+};
+document.querySelectorAll('[data-page]').forEach(tab => tab.onclick = () => go(tab.dataset.page));
+$('.brand').onclick = event => { event.preventDefault(); go('all'); };
+$('#search').oninput = renderList;
+$('#filter').onchange = renderList;
+$('#new').onclick = () => edit();
+$('#cancel').onclick = () => editId ? openRecipe(editId) : go('all');
+$('#addIngredient').onclick = () => addIngredient();
+const menu = $('#appMenu');
+const menuToggle = $('#menuToggle');
+function setMenu(open) {
+  menu.hidden = !open;
+  menuToggle.setAttribute('aria-expanded', String(open));
+  menuToggle.setAttribute('aria-label', open ? 'Menü schließen' : 'Menü öffnen');
+}
+menuToggle.onclick = () => {
+  setMenu(menu.hidden);
+  if (!menu.hidden) menu.querySelector('button').focus();
+};
+document.addEventListener('click', event => {
+  if (!menu.hidden && !menu.contains(event.target) && !menuToggle.contains(event.target)) setMenu(false);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !menu.hidden) {
+    setMenu(false);
+    menuToggle.focus();
+  }
+});
+
+const schemes = [['energy', 'Energy'], ['lavender', 'Lavender'], ['lagoon', 'Lagoon'],
+  ['apricot', 'Apricot'], ['verdelia', 'Verdelia'], ['noctara', 'Noctara'],
+  ['iriselle', 'Iriselle'], ['marea', 'Maréa'], ['rosavelle', 'Rosavelle']];
+const appearanceKey = 'grevingeat.appearance';
+const appearance = $('#appearance');
+let preferences = {startPage: 'all', scheme: 'energy', font: 'standard', density: 'comfortable',
+  theme: 'light', ...read(appearanceKey, {})};
+for (const [key, name] of schemes) appearance.elements.scheme.add(new Option(name, key));
+function paintAppearance() {
+  for (const key of ['scheme', 'font', 'density', 'theme']) document.documentElement.dataset[key] = preferences[key];
+  for (const key of ['startPage', 'scheme', 'font', 'density']) appearance.elements[key].value = preferences[key];
+  $('#theme').textContent = preferences.theme === 'dark' ? '☀️ Helles Design' : '🌙 Dunkles Design';
+  const background = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  $('meta[name="theme-color"]').content = background;
+}
+function saveAppearance(next) {
+  try {
+    localStorage.setItem(appearanceKey, JSON.stringify(next));
+    preferences = next;
+    paintAppearance();
+    $('#appearanceStatus').textContent = 'Einstellungen gespeichert.';
+  } catch {
+    $('#appearanceStatus').textContent = 'Die Einstellungen konnten nicht gespeichert werden.';
+  }
+}
+appearance.onsubmit = event => {
+  event.preventDefault();
+  saveAppearance({...preferences, ...Object.fromEntries(new FormData(appearance))});
+};
+$('#theme').onclick = () => saveAppearance({...preferences, ...Object.fromEntries(new FormData(appearance)),
+  theme: preferences.theme === 'dark' ? 'light' : 'dark'});
+paintAppearance();
+go(preferences.startPage === 'favorites' ? 'favorites' : 'all');
+
+const install = $('#install');
+const ios = /iPad|iPhone|iPod/i.test(navigator.userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+let installPrompt = null;
+if (ios && !standalone) install.hidden = false;
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  installPrompt = event;
+  if (!standalone) install.hidden = false;
+});
+window.addEventListener('appinstalled', () => { install.hidden = true; });
+install.onclick = async () => {
+  if (!installPrompt) {
+    $('#globalStatus').textContent = 'In Safari auf Teilen und dann auf „Zum Home-Bildschirm“ tippen.';
+    return;
+  }
+  const prompt = installPrompt;
+  installPrompt = null;
+  install.hidden = true;
+  await prompt.prompt();
+};
+navigator.serviceWorker?.register('./sw.js').catch(() => {});
