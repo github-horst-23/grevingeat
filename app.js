@@ -1,6 +1,7 @@
 import {connectCloud} from './cloud.js';
+import {categories, groupRecipes} from './collection.js';
+import {setupUpdates} from './updates.js';
 
-const categories = ['Backen', 'Vorspeise', 'Suppe', 'Hauptgang', 'Dessert', 'Snack'];
 const $ = selector => document.querySelector(selector);
 const key = 'grevingeat.recipes.v1';
 const read = (name, fallback) => {
@@ -13,6 +14,9 @@ const cloud = connectCloud(items => {
   recipes = items ?? localRecipes;
   if (page === 'detail' || page === 'editor') go('all');
   else if (page === 'all' || page === 'favorites') renderList();
+}, {
+  onSignIn: () => { go('settings'); if (!cloud.active) $('#cloudPanel input[name=email]').focus(); },
+  beforeSync: () => page !== 'editor' || confirm('Die Synchronisierung schließt das Rezeptformular. Ungespeicherte Eingaben verwerfen?'),
 });
 let page = 'all';
 let current = null;
@@ -24,6 +28,7 @@ let editId = null;
 let source = '';
 let editorVersion = 0;
 let checked = new Set();
+let importing = 0;
 
 function node(tag, text, className) {
   const element = document.createElement(tag);
@@ -112,14 +117,22 @@ function renderList() {
     && [item.title, ...item.ingredients.map(row => row.name)].some(text => text.toLocaleLowerCase('de').includes(query)));
   const cards = $('#cards');
   cards.replaceChildren();
-  for (const recipe of matches) {
-    const card = node('article', undefined, 'card');
-    const title = node('h2');
-    title.append(button(recipe.title, () => openRecipe(recipe.id), 'open'));
-    const info = node('div');
-    info.append(title, node('small', recipe.category + ' · ' + recipe.servings + ' Portionen'));
-    card.append(info, favoriteButton(recipe));
-    cards.append(card);
+  for (const {category, items} of groupRecipes(matches)) {
+    const group = node('section', undefined, 'recipe-group');
+    group.setAttribute('aria-label', category);
+    const heading = node('div', undefined, 'category-heading');
+    heading.append(node('h2', category), node('span', String(items.length), 'category-count'));
+    group.append(heading);
+    for (const recipe of items) {
+      const card = node('article', undefined, 'card');
+      const title = node('h3');
+      title.append(button(recipe.title, () => openRecipe(recipe.id), 'open'));
+      const info = node('div');
+      info.append(title, node('small', recipe.servings + ' Portionen'));
+      card.append(info, favoriteButton(recipe));
+      group.append(card);
+    }
+    cards.append(group);
   }
   if (!matches.length) cards.append(node('p', recipes.length ? 'Keine passenden Rezepte.' : 'Deine Rezeptsammlung ist noch leer.', 'panel muted'));
 }
@@ -308,6 +321,7 @@ async function runImport(event, buildPayload) {
   const button = event.currentTarget.querySelector('button');
   const status = $('#importStatus');
   const version = ++editorVersion;
+  importing++;
   button.disabled = true;
   status.textContent = 'Rezept wird gelesen …';
   try {
@@ -326,7 +340,7 @@ async function runImport(event, buildPayload) {
     }
   } catch (error) {
     if (version === editorVersion) status.textContent = 'Import fehlgeschlagen. ' + error.message;
-  } finally { button.disabled = false; }
+  } finally { importing--; button.disabled = false; }
 }
 $('#linkImport').onsubmit = event => {
   const url = event.currentTarget.elements.url.value;
@@ -430,4 +444,11 @@ install.onclick = async () => {
   install.hidden = true;
   await prompt.prompt();
 };
-navigator.serviceWorker?.register('./sw.js').catch(() => {});
+cloud.start();
+setupUpdates({beforeUpdate: () => {
+  if (cloud.busy || importing) {
+    $('#updateStatus').textContent = 'Bitte warte, bis Speichern, Import oder Synchronisierung abgeschlossen ist.';
+    return false;
+  }
+  return page !== 'editor' || confirm('Jetzt aktualisieren? Ungespeicherte Eingaben im Rezeptformular gehen dabei verloren.');
+}});

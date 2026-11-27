@@ -1,14 +1,52 @@
 import {supabaseConfig} from './supabase-config.js';
 
-export function connectCloud(onRecipes) {
+export function userInitials(user) {
+  if (!user) return '?';
+  const metadata = user.user_metadata || {};
+  const name = metadata.full_name || metadata.name || metadata.display_name
+    || [metadata.first_name, metadata.last_name].filter(Boolean).join(' ')
+    || user.email?.split('@')[0] || '';
+  const parts = name.trim().split(/[\s._-]+/).filter(Boolean);
+  return parts.slice(0, 2).map(part => [...part][0]).join('').toLocaleUpperCase('de') || '?';
+}
+
+export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () => true} = {}) {
   const panel = document.querySelector('#cloudPanel');
   const form = panel.querySelector('form');
   const status = panel.querySelector('[role=status]');
   const logout = panel.querySelector('#cloudLogout');
   const reload = panel.querySelector('#cloudReload');
+  const syncButton = document.querySelector('#syncBtn');
+  const profile = document.querySelector('#profileMark');
+  const check = document.querySelector('#cloudCheck');
+  const globalStatus = document.querySelector('#globalStatus');
   const endpoint = '/rest/v1/grevingeat_recipes';
+  const sessionKey = 'grevingeat.session.v1';
+  const rememberDuration = 30 * 24 * 60 * 60 * 1000;
   let session = null;
   let busy = false;
+  let ready = false;
+  let refreshing = null;
+  let sessionStored = true;
+
+  function setStatus(message) {
+    status.textContent = message;
+    globalStatus.textContent = message;
+  }
+  function paintAccount() {
+    profile.textContent = userInitials(session?.user);
+    const label = session ? 'Angemeldet: ' + (session.user?.email || 'GrevingEat-Konto') : 'Nicht angemeldet · Settings öffnen';
+    profile.title = label;
+    profile.setAttribute('aria-label', label);
+    syncButton.title = session ? 'Gemeinsame Sammlung synchronisieren' : 'Anmelden und synchronisieren';
+    syncButton.setAttribute('aria-label', syncButton.title);
+    syncButton.classList.toggle('sync-connected', !!session && ready);
+    syncButton.classList.toggle('syncing', busy);
+    syncButton.setAttribute('aria-busy', String(busy));
+    check.hidden = !session || !ready || busy;
+    for (const control of [reload, logout, syncButton, form.querySelector('button')]) control.disabled = busy;
+  }
+  function setBusy(value) { busy = value; paintAccount(); }
 
   async function request(path, {method = 'GET', token, body, prefer} = {}) {
     const response = await fetch(supabaseConfig.url + path, {
@@ -27,30 +65,59 @@ export function connectCloud(onRecipes) {
       };
       let details;
       if (path.startsWith('/functions/')) details = await response.json().catch(() => null);
-      throw new Error(details?.error ?? messages[response.status] ?? 'Supabase-Anfrage fehlgeschlagen (' + response.status + ').');
+      throw Object.assign(new Error(details?.error ?? messages[response.status] ?? 'Supabase-Anfrage fehlgeschlagen (' + response.status + ').'), {status: response.status});
     }
     const content = await response.text();
     return content ? JSON.parse(content) : null;
   }
 
   function setSession(next) {
-    session = next ? {...next, expiresAt: Date.now() + next.expires_in * 1000} : null;
+    session = next ? {...next, expiresAt: next.expiresAt ?? Date.now() + next.expires_in * 1000,
+      rememberUntil: next.rememberUntil ?? Date.now() + rememberDuration} : null;
+    try {
+      if (session) localStorage.setItem(sessionKey, JSON.stringify({access_token: session.access_token,
+        refresh_token: session.refresh_token, expiresAt: session.expiresAt, rememberUntil: session.rememberUntil, user: session.user}));
+      else localStorage.removeItem(sessionKey);
+      sessionStored = true;
+    } catch { sessionStored = false; }
     form.hidden = !!session;
     reload.hidden = logout.hidden = !session;
+    paintAccount();
+  }
+
+  function report(error, fallback) {
+    if ([401, 403].includes(error.status)) {
+      ready = false;
+      setSession(null);
+      onRecipes(null);
+    }
+    setStatus(error.message || fallback);
   }
 
   async function access() {
     if (!session) throw new Error('Bitte zuerst unter Settings anmelden, um Rezepte online zu importieren.');
+    if (Date.now() >= session.rememberUntil) throw Object.assign(new Error('Die 30 Tage sind abgelaufen. Bitte erneut anmelden.'), {status: 401});
     if (Date.now() < session.expiresAt - 30000) return session.access_token;
-    setSession(await request('/auth/v1/token?grant_type=refresh_token', {
-      method: 'POST', body: {refresh_token: session.refresh_token},
-    }));
-    return session.access_token;
+    if (!refreshing) {
+      const previous = session;
+      refreshing = (async () => {
+        let next;
+        try {
+          next = await request('/auth/v1/token?grant_type=refresh_token', {
+            method: 'POST', body: {refresh_token: previous.refresh_token},
+          });
+        } catch (error) { if (error.status === 400) error.status = 401; throw error; }
+        if (session !== previous) throw new Error('Das aktive Konto hat sich geändert.');
+        setSession({...next, user: next.user ?? previous.user, rememberUntil: previous.rememberUntil});
+        return session.access_token;
+      })().finally(() => { refreshing = null; });
+    }
+    return await refreshing;
   }
 
   async function list(token) {
     const memberships = await request('/rest/v1/grevingeat_members?select=user_id&limit=1', {token});
-    if (!memberships.length) throw new Error('Dieses Konto ist für GrevingEat noch nicht freigeschaltet.');
+    if (!memberships.length) throw Object.assign(new Error('Dieses Konto ist für GrevingEat noch nicht freigeschaltet.'), {status: 403});
     const results = [];
     for (let offset = 0; ; offset += 100) {
       const rows = await request(endpoint + '?select=id,recipe&order=created_at.desc,id.asc&limit=100&offset=' + offset, {token});
@@ -60,17 +127,17 @@ export function connectCloud(onRecipes) {
   }
 
   async function action(callback, fallback) {
-    if (busy) return;
-    busy = true;
-    try { await callback(); }
-    catch (error) { status.textContent = error.message || fallback; }
-    finally { busy = false; }
+    if (busy) return false;
+    setBusy(true);
+    try { await callback(); return true; }
+    catch (error) { report(error, fallback); return false; }
+    finally { setBusy(false); }
   }
 
   form.onsubmit = event => {
     event.preventDefault();
-    action(async () => {
-      status.textContent = 'Anmeldung läuft …';
+    return action(async () => {
+      setStatus('Anmeldung läuft …');
       let next;
       try {
         next = await request('/auth/v1/token?grant_type=password', {
@@ -78,8 +145,10 @@ export function connectCloud(onRecipes) {
         });
         const recipes = await list(next.access_token);
         setSession(next);
+        ready = true;
         onRecipes(recipes);
-        status.textContent = 'Verbunden. Alle freigeschalteten Konten teilen diese Rezeptsammlung und ihre Favoriten.';
+        setStatus('Verbunden. Alle freigeschalteten Konten teilen diese Rezeptsammlung und ihre Favoriten.'
+          + (sessionStored ? '' : ' Die Anmeldung konnte auf diesem Gerät nicht dauerhaft gespeichert werden.'));
       } catch (error) {
         if (next) await request('/auth/v1/logout?scope=local', {method: 'POST', token: next.access_token}).catch(() => {});
         throw error;
@@ -87,30 +156,73 @@ export function connectCloud(onRecipes) {
     }, 'Anmeldung fehlgeschlagen.');
   };
 
-  reload.onclick = () => action(async () => {
-    onRecipes(await list(await access()));
-    status.textContent = 'Gemeinsame Sammlung aktualisiert.';
-  }, 'Synchronisierung fehlgeschlagen.');
+  const synchronize = () => {
+    if (!session) { onSignIn(); return Promise.resolve(false); }
+    if (busy || !beforeSync()) return Promise.resolve(false);
+    return action(async () => {
+      setStatus('Gemeinsame Sammlung wird synchronisiert …');
+      onRecipes(await list(await access()));
+      ready = true;
+      setStatus('Gemeinsame Sammlung aktualisiert.');
+    }, 'Synchronisierung fehlgeschlagen.');
+  };
+  reload.onclick = syncButton.onclick = synchronize;
+  profile.onclick = onSignIn;
+  document.addEventListener('visibilitychange', () => {
+    if (session && Date.now() >= session.rememberUntil) {
+      report(Object.assign(new Error('Die 30 Tage sind abgelaufen. Bitte erneut anmelden.'), {status: 401}));
+    }
+  });
 
   logout.onclick = () => action(async () => {
     try { await request('/auth/v1/logout?scope=local', {method: 'POST', token: await access()}); }
     finally {
+      ready = false;
       setSession(null);
       onRecipes(null);
-      status.textContent = 'Abgemeldet. Die lokale Sammlung ist geöffnet.';
+      setStatus('Abgemeldet. Die lokale Sammlung ist geöffnet.');
     }
   }, 'Abmeldung fehlgeschlagen.');
 
+  paintAccount();
   return {
     get active() { return session !== null; },
+    get busy() { return busy; },
+    async start() {
+      if (session || busy) return;
+      let saved;
+      try { saved = JSON.parse(localStorage.getItem(sessionKey)); } catch { return; }
+      if (!saved || typeof saved.access_token !== 'string' || typeof saved.refresh_token !== 'string'
+          || !Number.isFinite(saved.expiresAt) || !saved.user?.id) return;
+      if (!Number.isFinite(saved.rememberUntil) || Date.now() >= saved.rememberUntil) {
+        setSession(null);
+        setStatus('Die gespeicherte Anmeldung ist abgelaufen. Bitte erneut anmelden.');
+        return;
+      }
+      setSession(saved);
+      // Keep guest recipes separate even when the saved session is offline.
+      onRecipes([]);
+      return await action(async () => {
+        setStatus('Anmeldung wird wiederhergestellt und Sammlung synchronisiert …');
+        const token = await access();
+        const user = await request('/auth/v1/user', {token});
+        setSession({...session, user});
+        onRecipes(await list(token));
+        ready = true;
+        setStatus('Gemeinsame Sammlung beim Start aktualisiert.');
+      }, 'Automatische Synchronisierung fehlgeschlagen.');
+    },
     async importRecipe(payload) {
-      return await request('/functions/v1/grevingeat-import', {
-        method: 'POST', token: await access(), body: payload,
-      });
+      try {
+        return await request('/functions/v1/grevingeat-import', {
+          method: 'POST', token: await access(), body: payload,
+        });
+      } catch (error) { report(error, 'Import fehlgeschlagen.'); throw error; }
     },
     async save(previous, next) {
       if (busy) throw new Error('Bitte warte, bis die laufende Aktion abgeschlossen ist.');
-      busy = true;
+      if (!ready) throw new Error('Bitte zuerst die gemeinsame Sammlung synchronisieren.');
+      setBusy(true);
       try {
         const token = await access();
         const old = new Map(previous.map(item => [item.id, item]));
@@ -128,7 +240,8 @@ export function connectCloud(onRecipes) {
           ? await request(path, {method: 'DELETE', token, prefer: 'return=representation'})
           : await request(path, {method: 'PATCH', token, body: {recipe}, prefer: 'return=representation'});
         if (!response.length) throw new Error('Das Rezept ist nicht mehr zugänglich. Bitte synchronisiere die Sammlung.');
-      } finally { busy = false; }
+      } catch (error) { report(error, 'Speichern fehlgeschlagen.'); throw error; }
+      finally { setBusy(false); }
     },
   };
 }
