@@ -102,7 +102,9 @@ function favoriteButton(recipe) {
   return control;
 }
 function renderList() {
-  $('#heading').textContent = page === 'favorites' ? 'Favoriten' : 'Rezeptsammlung';
+  $('#heading').textContent = page === 'favorites'
+    ? (cloud.active ? 'Gemeinsame Favoriten' : 'Favoriten')
+    : (cloud.active ? 'Gemeinsame Rezeptsammlung' : 'Rezeptsammlung');
   const query = $('#search').value.trim().toLocaleLowerCase('de');
   const category = $('#filter').value;
   const matches = recipes.filter(item => (!category || item.category === category)

@@ -79,7 +79,7 @@ export function connectCloud(onRecipes) {
         const recipes = await list(next.access_token);
         setSession(next);
         onRecipes(recipes);
-        status.textContent = 'Verbunden. Deine Rezeptsammlung wird online gespeichert.';
+        status.textContent = 'Verbunden. Alle freigeschalteten Konten teilen diese Rezeptsammlung und ihre Favoriten.';
       } catch (error) {
         if (next) await request('/auth/v1/logout?scope=local', {method: 'POST', token: next.access_token}).catch(() => {});
         throw error;
@@ -89,7 +89,7 @@ export function connectCloud(onRecipes) {
 
   reload.onclick = () => action(async () => {
     onRecipes(await list(await access()));
-    status.textContent = 'Sammlung aktualisiert.';
+    status.textContent = 'Gemeinsame Sammlung aktualisiert.';
   }, 'Synchronisierung fehlgeschlagen.');
 
   logout.onclick = () => action(async () => {
