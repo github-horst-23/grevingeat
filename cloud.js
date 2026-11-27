@@ -3,11 +3,9 @@ import {supabaseConfig} from './supabase-config.js';
 export function userInitials(user) {
   if (!user) return '?';
   const metadata = user.user_metadata || {};
-  const name = metadata.full_name || metadata.name || metadata.display_name
-    || [metadata.first_name, metadata.last_name].filter(Boolean).join(' ')
+  const name = metadata.first_name || metadata.given_name || metadata.full_name || metadata.name || metadata.display_name
     || user.email?.split('@')[0] || '';
-  const parts = name.trim().split(/[\s._-]+/).filter(Boolean);
-  return parts.slice(0, 2).map(part => [...part][0]).join('').toLocaleUpperCase('de') || '?';
+  return typeof name === 'string' ? ([...name.trim()][0]?.toLocaleUpperCase('de') || '?') : '?';
 }
 
 export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () => true} = {}) {

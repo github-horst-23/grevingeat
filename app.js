@@ -86,6 +86,7 @@ function go(next) {
   $('#globalStatus').textContent = '';
   setMenu(false);
   if (page === 'all' || page === 'favorites') renderList();
+  window.scrollTo(0, 0);
 }
 async function toggleFavorite(recipe, control) {
   const next = {...recipe, favorite: !recipe.favorite};
@@ -154,12 +155,12 @@ function openRecipe(id) {
 function renderDetail() {
   const recipe = current;
   const box = $('#detail');
-  const toolbar = node('div', undefined, 'actions');
+  const toolbar = node('div', undefined, 'actions recipe-toolbar');
   toolbar.append(button('← Rezepte', () => go('all')), favoriteButton(recipe), button('Bearbeiten', () => edit(recipe)), button('Löschen', async () => {
     if (confirm('„' + recipe.title + '“ löschen?') && await persist(recipes.filter(item => item.id !== recipe.id))) go('all');
   }, 'danger'));
   const panel = node('div', undefined, 'panel');
-  const amounts = node('ul');
+  const amounts = node('ul', undefined, 'ingredient-list');
   const output = node('output');
   output.setAttribute('aria-live', 'polite');
   const minus = button('−', () => changePortions(-1));
@@ -214,7 +215,7 @@ function renderDetail() {
   wakeStatus.setAttribute('role', 'status');
   panel.append(wakeLabel, wakeStatus, node('h2', 'Zutaten'), scale, amounts);
   const steps = node('div', undefined, 'panel');
-  const ordered = node('ol');
+  const ordered = node('ol', undefined, 'step-list');
   recipe.steps.forEach(step => ordered.append(node('li', step)));
   steps.append(node('h2', 'Schritte'), ordered);
   box.replaceChildren(toolbar, node('h1', recipe.title), node('p', recipe.category, 'muted'), panel, steps);
