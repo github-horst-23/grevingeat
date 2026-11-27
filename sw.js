@@ -1,4 +1,4 @@
-const cacheName = 'grevingeat-09a6d09f37575eee';
+const cacheName = 'grevingeat-69cb2b8319e48489';
 const shell = ['./','./index.html','./style.css','./app.js','./cloud.js','./collection.js','./updates.js','./supabase-config.js','./manifest.webmanifest','./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png'];
 self.addEventListener('install', event => event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(shell.map(path => new Request(new URL(path, self.registration.scope), {cache: 'reload'}))))));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('grevingeat-') && key !== cacheName).map(key => caches.delete(key)))).then(() => self.clients.claim())));
