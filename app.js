@@ -1,6 +1,7 @@
 import {connectCloud} from './cloud.js';
 import {categories, groupRecipes} from './collection.js';
 import {setupUpdates} from './updates.js';
+import {setupShoppingTransfer} from './shopping.js';
 
 const $ = selector => document.querySelector(selector);
 const key = 'grevingeat.recipes.v1';
@@ -29,6 +30,7 @@ let source = '';
 let editorVersion = 0;
 let checked = new Set();
 let importing = 0;
+const shopping = setupShoppingTransfer({cloud});
 
 function node(tag, text, className) {
   const element = document.createElement(tag);
@@ -214,6 +216,11 @@ function renderDetail() {
   wakeStatus.id = 'wakeStatus';
   wakeStatus.setAttribute('role', 'status');
   panel.append(wakeLabel, wakeStatus, node('h2', 'Zutaten'), scale, amounts);
+  const buy = button('Zutaten nach GrevingShop übertragen', () => {
+    try { shopping.openRecipe(current, portions); }
+    catch (error) { $('#globalStatus').textContent = error.message; }
+  }, 'primary shopping-transfer');
+  panel.append(buy);
   const steps = node('div', undefined, 'panel');
   const ordered = node('ol', undefined, 'step-list');
   recipe.steps.forEach(step => ordered.append(node('li', step)));
@@ -447,9 +454,10 @@ install.onclick = async () => {
 };
 cloud.start();
 setupUpdates({beforeUpdate: () => {
-  if (cloud.busy || importing) {
+  if (cloud.busy || importing || shopping.busy) {
     $('#updateStatus').textContent = 'Bitte warte, bis Speichern, Import oder Synchronisierung abgeschlossen ist.';
     return false;
   }
+  if (shopping.open && !confirm('Jetzt aktualisieren? Deine aktuelle Einkaufsauswahl wird dabei geschlossen.')) return false;
   return page !== 'editor' || confirm('Jetzt aktualisieren? Ungespeicherte Eingaben im Rezeptformular gehen dabei verloren.');
 }});

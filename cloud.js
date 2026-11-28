@@ -1,4 +1,5 @@
 import {supabaseConfig} from './supabase-config.js';
+import {createShoppingClient} from './shopping.js';
 
 export function userFirstName(user) {
   if (!user) return '';
@@ -75,6 +76,11 @@ export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () =>
         403: 'Kein Zugriff. Prüfe die GrevingEat-Freischaltung.',
         404: 'Das GrevingEat-SQL-Setup fehlt oder die Verbindung ist falsch konfiguriert.',
       };
+      if (path.startsWith('/rest/v1/shopping_')) {
+        messages[403] = 'Dieses Konto hat keinen Zugriff auf die gewählte GrevingShop-Liste.';
+        messages[404] = 'Die benötigten GrevingShop-Tabellen sind noch nicht verfügbar.';
+        messages[400] = 'GrevingShop konnte die Einkaufsdaten nicht übernehmen. Bitte die ausgewählten Zutaten prüfen.';
+      }
       let details;
       if (path.startsWith('/functions/')) details = await response.json().catch(() => null);
       throw Object.assign(new Error(details?.error ?? messages[response.status] ?? 'Supabase-Anfrage fehlgeschlagen (' + response.status + ').'), {status: response.status});
@@ -155,6 +161,19 @@ export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () =>
     }
   }
 
+  const shopping = createShoppingClient({request: async (path, options = {}) => {
+    const userId = session?.user?.id;
+    try {
+      const result = await request(path, {...options, token: await access()});
+      if (session?.user?.id !== userId) throw new Error('Das aktive Konto hat sich geändert. Bitte die Einkaufsauswahl erneut öffnen.');
+      return result;
+    } catch (error) {
+      // Shop permissions can differ from Eat membership. A Shop 403 is not logout.
+      if (error.status === 401) report(error, 'Bitte erneut anmelden.');
+      throw error;
+    }
+  }});
+
   async function action(callback, fallback) {
     if (busy) return false;
     setBusy(true);
@@ -232,6 +251,17 @@ export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () =>
   return {
     get active() { return session !== null; },
     get busy() { return busy; },
+    async shoppingLists() {
+      if (busy) throw new Error('Bitte warte, bis die laufende Synchronisierung abgeschlossen ist, und lade die Einkaufslisten erneut.');
+      return await shopping.lists();
+    },
+    async addShoppingItems(listId, items) {
+      if (busy) throw new Error('Bitte warte, bis die laufende Aktion abgeschlossen ist.');
+      if (!session) throw new Error('Bitte zuerst in GrevingEat anmelden.');
+      setBusy(true);
+      try { return await shopping.addItems(listId, items); }
+      finally { setBusy(false); }
+    },
     async start() {
       if (session || busy) return;
       let saved;

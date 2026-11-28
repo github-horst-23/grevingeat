@@ -1,7 +1,7 @@
 export async function setupUpdates({beforeUpdate = () => true, serviceWorker = navigator.serviceWorker,
   document = globalThis.document, reload = () => location.reload(), schedule = setInterval} = {}) {
   if (!serviceWorker) return;
-  const dialog = document.querySelector('#updateDialog');
+  const notice = document.querySelector('#updateDialog');
   const updateButton = document.querySelector('#updateApp');
   const apply = document.querySelector('#applyUpdate');
   const defer = document.querySelector('#deferUpdate');
@@ -9,7 +9,7 @@ export async function setupUpdates({beforeUpdate = () => true, serviceWorker = n
   const hadController = !!serviceWorker.controller;
   const announced = new WeakSet();
   let waiting = null, applying = false, reloaded = false, activationTimer = null;
-  function show() { if (!dialog.open) dialog.showModal(); }
+  function show() { notice.hidden = false; }
   function offer(worker) {
     if (!serviceWorker.controller || !worker) return;
     waiting = worker;
@@ -22,8 +22,8 @@ export async function setupUpdates({beforeUpdate = () => true, serviceWorker = n
     clearTimeout(activationTimer);
     reload();
   }
-  updateButton.onclick = show;
-  defer.onclick = () => dialog.close();
+  updateButton.onclick = () => { show(); notice.scrollIntoView({block: 'start'}); };
+  defer.onclick = () => { notice.hidden = true; };
   apply.onclick = async () => {
     if (applying || !await beforeUpdate()) return;
     applying = true;
@@ -38,7 +38,6 @@ export async function setupUpdates({beforeUpdate = () => true, serviceWorker = n
       waiting.postMessage({type: 'SKIP_WAITING'});
     } else reloadOnce();
   };
-  dialog.addEventListener('cancel', event => { if (applying) event.preventDefault(); });
   serviceWorker.addEventListener('controllerchange', () => {
     if (applying) reloadOnce();
     else if (hadController) {

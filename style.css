@@ -150,3 +150,19 @@ input,select,textarea{max-width:100%}
 }
 @media(max-width:360px){.topbar .brand{font-size:19px}.header-tools{gap:6px}}
 @media(max-width:650px) and (max-height:500px){.menu-toggle{width:48px;height:48px;bottom:10px;right:12px}.menu-panel{bottom:68px;max-height:calc(100dvh - 90px)}}
+
+.shopping-transfer{width:100%;margin-top:16px;min-height:48px;line-height:1.4;white-space:normal}
+.shopping-dialog{width:min(580px,calc(100% - 32px))}
+.shopping-ingredients{list-style:none;padding:0;margin:12px 0 20px;max-height:min(38dvh,320px);overflow-y:auto;overscroll-behavior:contain;border-block:1px solid var(--line)}
+.shopping-ingredients li+li{border-top:1px solid var(--line)}
+.shopping-ingredients label{display:flex;align-items:flex-start;gap:12px;padding:12px 4px;min-height:48px;line-height:1.45;cursor:pointer}
+.shopping-ingredients input{margin:3px 0 0;flex:none}.shopping-ingredients span{min-width:0;overflow-wrap:anywhere}
+.shopping-ingredients strong{display:block;font-size:1rem;font-weight:650;hyphens:auto}.shopping-ingredients small{display:block;color:var(--muted);font-weight:400;margin-top:4px}
+#shoppingTarget{display:block;width:100%;margin:8px 0;min-height:48px}#shoppingStatus{min-height:1.5em}.shopping-dialog .actions{margin-block:16px}
+@media(max-width:650px){.shopping-dialog .actions{display:grid;grid-template-columns:minmax(0,1fr)}#shoppingRefresh{width:100%}}
+
+.update-notice{display:flex;align-items:center;justify-content:space-between;gap:18px;max-width:880px;margin:18px auto 0;padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:0 5px 20px #1428460c}
+.update-message{min-width:0;flex:1}.update-message h2{font-size:1rem;line-height:1.4;margin:0 0 4px}.update-message p{font-size:.875rem;line-height:1.5;margin:0;color:var(--muted)}.update-message #updateStatus:empty{display:none}
+.update-actions{flex:none;flex-wrap:nowrap;margin:0;gap:8px}.update-actions button{font-size:.875rem;padding:10px 12px}
+@media(max-width:650px){.update-notice{display:block;margin-top:14px;padding:16px}.update-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;margin-top:12px}.update-actions button{min-height:48px}.update-notice+main{padding-top:22px}}
+@media(max-width:360px){.update-actions{grid-template-columns:minmax(0,1fr)}}
