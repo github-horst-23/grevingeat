@@ -16,7 +16,7 @@ export function userInitials(user) {
   return [...userFirstName(user)][0]?.toLocaleUpperCase('de') || '…';
 }
 
-export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () => true} = {}) {
+export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () => true, onAccountChange = () => {}, onSync = async () => {}} = {}) {
   const panel = document.querySelector('#cloudPanel');
   const form = panel.querySelector('form');
   const status = panel.querySelector('[role=status]');
@@ -107,6 +107,7 @@ export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () =>
   }
 
   function setSession(next) {
+    const previousId = session?.user?.id ?? null;
     session = next ? {...next, expiresAt: next.expiresAt ?? Date.now() + next.expires_in * 1000,
       rememberUntil: next.rememberUntil ?? Date.now() + rememberDuration} : null;
     try {
@@ -115,6 +116,7 @@ export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () =>
       else localStorage.removeItem(sessionKey);
       sessionStored = true;
     } catch { sessionStored = false; }
+    if (previousId !== (session?.user?.id ?? null)) onAccountChange(session?.user?.id ?? null);
     form.hidden = !!session;
     reload.hidden = logout.hidden = !session;
     paintAccount();
@@ -196,6 +198,7 @@ export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () =>
         setSession(next);
         ready = true;
         onRecipes(recipes);
+        await onSync();
         setStatus('Verbunden. Alle freigeschalteten Konten teilen diese Rezeptsammlung und ihre Favoriten.'
           + (sessionStored ? '' : ' Die Anmeldung konnte auf diesem Gerät nicht dauerhaft gespeichert werden.'));
       } catch (error) {
@@ -215,6 +218,7 @@ export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () =>
       setSession({...session, user: await resolveProfile(session.user, token)});
       onRecipes(recipes);
       ready = true;
+      await onSync();
       setStatus('Gemeinsame Sammlung aktualisiert.');
     }, 'Synchronisierung fehlgeschlagen.');
   };
@@ -251,6 +255,16 @@ export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () =>
   return {
     get active() { return session !== null; },
     get busy() { return busy; },
+    async schemePreference(scheme) {
+      const userId = session?.user?.id;
+      const token = await access();
+      const user = await request('/auth/v1/user', scheme === undefined ? {token} : {
+        method: 'PUT', token, body: {data: {grevingeat_scheme: scheme}},
+      });
+      if (!userId || session?.user?.id !== userId || user.id !== userId)
+        throw new Error('Das aktive Konto hat sich geändert.');
+      return user.user_metadata?.grevingeat_scheme;
+    },
     async shoppingLists() {
       if (busy) throw new Error('Bitte warte, bis die laufende Synchronisierung abgeschlossen ist, und lade die Einkaufslisten erneut.');
       return await shopping.lists();
@@ -284,6 +298,7 @@ export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () =>
         setSession({...session, user: await resolveProfile(user, token)});
         onRecipes(recipes);
         ready = true;
+        await onSync();
         setStatus('Gemeinsame Sammlung beim Start aktualisiert.');
       }, 'Automatische Synchronisierung fehlgeschlagen.');
     },

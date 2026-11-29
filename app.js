@@ -1,3 +1,4 @@
+import {createSchemeSync} from './scheme.js';
 import {connectCloud} from './cloud.js';
 import {categories, groupRecipes} from './collection.js';
 import {setupUpdates} from './updates.js';
@@ -16,6 +17,8 @@ const cloud = connectCloud(items => {
   if (page === 'detail' || page === 'editor') go('all');
   else if (page === 'all' || page === 'favorites') renderList();
 }, {
+  onAccountChange: id => schemeSync.setAccount(id),
+  onSync: () => schemeSync.sync(),
   onSignIn: () => { go('settings'); if (!cloud.active) $('#cloudPanel input[name=email]').focus(); },
   beforeSync: () => page !== 'editor' || confirm('Die Synchronisierung schließt das Rezeptformular. Ungespeicherte Eingaben verwerfen?'),
 });
@@ -404,6 +407,25 @@ const appearance = $('#appearance');
 let preferences = {startPage: 'all', scheme: 'energy', font: 'standard', density: 'comfortable',
   theme: 'light', ...read(appearanceKey, {})};
 for (const [key, name] of schemes) appearance.elements.scheme.add(new Option(name, key));
+const schemeSync = createSchemeSync({
+  storage: localStorage, guestScheme: preferences.scheme,
+  request: scheme => cloud.schemePreference(scheme),
+  apply: scheme => {
+    const previous = preferences.scheme;
+    preferences.scheme = scheme;
+    document.documentElement.dataset.scheme = scheme;
+    // Keep a selection the user is currently editing until they submit it.
+    if (appearance.elements.scheme.value === previous || !appearance.elements.scheme.value)
+      appearance.elements.scheme.value = scheme;
+    $('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  },
+  status: message => { $('#appearanceStatus').textContent = message; },
+});
+for (const event of ['online', 'focus', 'storage']) window.addEventListener(event, () => {
+  if (!document.hidden) void schemeSync.sync();
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) void schemeSync.sync(); });
+setInterval(() => { if (!document.hidden) void schemeSync.sync(); }, 30_000);
 function paintAppearance() {
   for (const key of ['scheme', 'font', 'density', 'theme']) document.documentElement.dataset[key] = preferences[key];
   for (const key of ['startPage', 'scheme', 'font', 'density']) appearance.elements[key].value = preferences[key];
@@ -413,10 +435,13 @@ function paintAppearance() {
 }
 function saveAppearance(next) {
   try {
-    localStorage.setItem(appearanceKey, JSON.stringify(next));
+    // The guest scheme stays local; account schemes have their own cache.
+    const local = read(appearanceKey, {});
+    localStorage.setItem(appearanceKey, JSON.stringify({...next, scheme: cloud.active ? local.scheme || 'energy' : next.scheme}));
     preferences = next;
     paintAppearance();
     $('#appearanceStatus').textContent = 'Einstellungen gespeichert.';
+    void schemeSync.save(next.scheme);
   } catch {
     $('#appearanceStatus').textContent = 'Die Einstellungen konnten nicht gespeichert werden.';
   }

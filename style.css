@@ -71,7 +71,7 @@ input[type=checkbox]{accent-color:var(--primary)}
 @media(max-width:650px){.menu-panel{--menu-origin-x:calc(100% - 40px)}}
 @media(min-width:651px){.menu-panel{--menu-origin-x:24px;--menu-origin-y:0px}}
 
-.profile-mark{display:grid;place-items:center;flex:0 0 36px;width:36px;min-height:36px;padding:0;border:0;border-radius:11px;background:#1769e0;color:#fff;font-size:15px;font-weight:750}
+.profile-mark{display:grid;place-items:center;flex:0 0 36px;width:36px;min-height:36px;padding:0;border:0;border-radius:11px;background:var(--control-primary,var(--primary));color:var(--on-primary,#fff);font-size:15px;font-weight:750}
 .header-icon{position:relative;display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--primary);font-size:22px}
 .header-icon svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .sync-connected{background:var(--panel2);border-color:var(--primary)}
