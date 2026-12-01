@@ -166,3 +166,15 @@ input,select,textarea{max-width:100%}
 .update-actions{flex:none;flex-wrap:nowrap;margin:0;gap:8px}.update-actions button{font-size:.875rem;padding:10px 12px}
 @media(max-width:650px){.update-notice{display:block;margin-top:14px;padding:16px}.update-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;margin-top:12px}.update-actions button{min-height:48px}.update-notice+main{padding-top:22px}}
 @media(max-width:360px){.update-actions{grid-template-columns:minmax(0,1fr)}}
+
+/* Compact recipe rows: the title button covers the row, the star stays separate. */
+.recipe-group .category-heading{margin:18px 0 8px}
+.recipe-group .card{position:relative;padding:6px 8px 6px 14px;margin-bottom:8px;gap:8px;align-items:center;border-radius:14px}
+.recipe-group .card .open{width:100%;min-height:44px;padding:0;line-height:1.35;font-size:1rem}
+.recipe-group .open::after{content:"";position:absolute;inset:0;border-radius:14px;cursor:pointer}
+.recipe-group .open:hover{box-shadow:none}
+.recipe-group .open:hover::after{box-shadow:inset 0 0 0 1px var(--primary)}
+.recipe-group .open:focus-visible{outline:none}
+.recipe-group .open:focus-visible::after{outline:3px solid var(--primary);outline-offset:2px}
+.recipe-group .favorite{position:relative;z-index:1;flex:0 0 44px;width:44px;min-height:44px;padding:4px}
+:root[data-density=compact] .recipe-group .card{padding:4px 8px 4px 12px;margin-bottom:6px}

@@ -134,7 +134,7 @@ function renderList() {
       const title = node('h3');
       title.append(button(recipe.title, () => openRecipe(recipe.id), 'open'));
       const info = node('div');
-      info.append(title, node('small', recipe.servings + ' Portionen'));
+      info.append(title);
       card.append(info, favoriteButton(recipe));
       group.append(card);
     }
