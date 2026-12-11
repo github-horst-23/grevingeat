@@ -20,7 +20,7 @@ const cloud = connectCloud(items => {
   onAccountChange: id => schemeSync.setAccount(id),
   onSync: () => schemeSync.sync(),
   onSignIn: () => { go('settings'); if (!cloud.active) $('#cloudPanel input[name=email]').focus(); },
-  beforeSync: () => page !== 'editor' || confirm('Die Synchronisierung schließt das Rezeptformular. Ungespeicherte Eingaben verwerfen?'),
+  beforeSync: () => !window.GrevingUX || window.GrevingUX.confirmLeave(),
 });
 let page = 'all';
 let current = null;
@@ -52,6 +52,7 @@ async function persist(next, status = $('#globalStatus')) {
     try {
       await cloud.save(recipes, next);
       recipes = next;
+      window.GrevingUX?.clean($('#recipeForm'));
       status.textContent = '';
       return true;
     } catch (error) {
@@ -63,6 +64,7 @@ async function persist(next, status = $('#globalStatus')) {
     localStorage.setItem(key, JSON.stringify(next));
     localRecipes = next;
     recipes = next;
+    window.GrevingUX?.clean($('#recipeForm'));
     status.textContent = '';
     return true;
   } catch {
@@ -75,6 +77,7 @@ for (const category of categories) {
   $('#recipeForm').elements.category.add(new Option(category, category));
 }
 function go(next) {
+  if (page === 'editor' && next !== 'editor' && window.GrevingUX && !window.GrevingUX.confirmLeave()) return;
   editorVersion++;
   page = next;
   for (const id of ['collection', 'settings', 'detail', 'editor']) {
@@ -427,6 +430,7 @@ for (const event of ['online', 'focus', 'storage']) window.addEventListener(even
 document.addEventListener('visibilitychange', () => { if (!document.hidden) void schemeSync.sync(); });
 setInterval(() => { if (!document.hidden) void schemeSync.sync(); }, 30_000);
 function paintAppearance() {
+  preferences = window.GrevingUX?.display('eat',cloud.account?.id,preferences)||preferences;
   for (const key of ['scheme', 'font', 'density', 'theme']) document.documentElement.dataset[key] = preferences[key];
   for (const key of ['startPage', 'scheme', 'font', 'density']) appearance.elements[key].value = preferences[key];
   $('#theme').textContent = preferences.theme === 'dark' ? '☀️ Helles Design' : '🌙 Dunkles Design';
@@ -434,6 +438,7 @@ function paintAppearance() {
   $('meta[name="theme-color"]').content = background;
 }
 function saveAppearance(next) {
+  window.GrevingUX?.saveDevice('eat',cloud.account?.id,next);
   try {
     // The guest scheme stays local; account schemes have their own cache.
     const local = read(appearanceKey, {});
@@ -441,6 +446,7 @@ function saveAppearance(next) {
     preferences = next;
     paintAppearance();
     $('#appearanceStatus').textContent = 'Einstellungen gespeichert.';
+    window.GrevingUX?.clean(document.querySelector('#appearance'));
     void schemeSync.save(next.scheme);
   } catch {
     $('#appearanceStatus').textContent = 'Die Einstellungen konnten nicht gespeichert werden.';
@@ -486,3 +492,8 @@ setupUpdates({beforeUpdate: () => {
   if (shopping.open && !confirm('Jetzt aktualisieren? Deine aktuelle Einkaufsauswahl wird dabei geschlossen.')) return false;
   return page !== 'editor' || confirm('Jetzt aktualisieren? Ungespeicherte Eingaben im Rezeptformular gehen dabei verloren.');
 }});
+
+const grevingInterface=window.GrevingUX?.mount({app:'eat',name:'GrevingEat',version:'UX 1',url:cloud.config.url,key:cloud.config.publishableKey,
+ profile:'#profileMark',brand:'a.brand',menu:'#appMenu',toggle:'#menuToggle',sync:'#syncBtn',install:'#install',update:'#updateApp',settings:'#settings',account:()=>cloud.account,token:()=>cloud.accessToken(),
+ home:()=>go('all'),state:()=>({busy:cloud.busy,ready:cloud.ready,error:cloud.lastError,time:cloud.lastSync}),defaults:()=>preferences,
+ applyScheme:scheme=>{preferences.scheme=scheme;document.documentElement.dataset.scheme=scheme;},offline:'Ohne Anmeldung bleibt die lokale Rezeptsammlung auf diesem Gerät. Änderungen an der gemeinsamen Sammlung benötigen Internet.'});

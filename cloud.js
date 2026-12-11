@@ -33,6 +33,7 @@ export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () =>
   let session = null;
   let busy = false;
   let ready = false;
+  let lastSync=null,lastError='';
   let refreshing = null;
   let sessionStored = true;
 
@@ -43,7 +44,7 @@ export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () =>
   function paintAccount() {
     profile.textContent = userInitials(session?.user);
     const firstName = userFirstName(session?.user);
-    const label = session ? 'Angemeldet: ' + (firstName || 'Vorname noch nicht hinterlegt') : 'Nicht angemeldet · Settings öffnen';
+    const label = session ? 'Angemeldet: ' + (firstName || 'Vorname noch nicht hinterlegt') : 'Nicht angemeldet · Einstellungen öffnen';
     profile.title = label;
     profile.setAttribute('aria-label', label);
     syncButton.title = session ? 'Gemeinsame Sammlung synchronisieren' : 'Anmelden und synchronisieren';
@@ -123,6 +124,7 @@ export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () =>
   }
 
   function report(error, fallback) {
+    lastError=error.message||fallback;
     if ([401, 403].includes(error.status)) {
       ready = false;
       setSession(null);
@@ -132,7 +134,7 @@ export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () =>
   }
 
   async function access() {
-    if (!session) throw new Error('Bitte zuerst unter Settings anmelden, um Rezepte online zu importieren.');
+    if (!session) throw new Error('Bitte zuerst unter Einstellungen anmelden, um Rezepte online zu importieren.');
     if (Date.now() >= session.rememberUntil) throw Object.assign(new Error('Die 30 Tage sind abgelaufen. Bitte erneut anmelden.'), {status: 401});
     if (Date.now() < session.expiresAt - 30000) return session.access_token;
     if (!refreshing) {
@@ -196,7 +198,7 @@ export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () =>
         const recipes = await list(next.access_token);
         next.user = await resolveProfile(next.user, next.access_token);
         setSession(next);
-        ready = true;
+        ready = true; lastSync=Date.now();lastError='';
         onRecipes(recipes);
         await onSync();
         setStatus('Verbunden. Alle freigeschalteten Konten teilen diese Rezeptsammlung und ihre Favoriten.'
@@ -217,7 +219,7 @@ export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () =>
       const recipes = await list(token);
       setSession({...session, user: await resolveProfile(session.user, token)});
       onRecipes(recipes);
-      ready = true;
+      ready = true; lastSync=Date.now();lastError='';
       await onSync();
       setStatus('Gemeinsame Sammlung aktualisiert.');
     }, 'Synchronisierung fehlgeschlagen.');
@@ -254,16 +256,22 @@ export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () =>
   paintAccount();
   return {
     get active() { return session !== null; },
+    get account() { return session?.user ?? null; },
+    get config() { return supabaseConfig; },
+    get ready() { return ready; },
+    get lastSync() { return lastSync; },
+    get lastError() { return lastError; },
+    accessToken: access,
     get busy() { return busy; },
     async schemePreference(scheme) {
       const userId = session?.user?.id;
       const token = await access();
       const user = await request('/auth/v1/user', scheme === undefined ? {token} : {
-        method: 'PUT', token, body: {data: {grevingeat_scheme: scheme}},
+        method: 'PUT', token, body: {data: {grevingapps_scheme: scheme}},
       });
       if (!userId || session?.user?.id !== userId || user.id !== userId)
         throw new Error('Das aktive Konto hat sich geändert.');
-      return user.user_metadata?.grevingeat_scheme;
+      return user.user_metadata?.grevingapps_scheme || user.user_metadata?.grevingeat_scheme;
     },
     async shoppingLists() {
       if (busy) throw new Error('Bitte warte, bis die laufende Synchronisierung abgeschlossen ist, und lade die Einkaufslisten erneut.');
@@ -297,7 +305,7 @@ export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () =>
         const recipes = await list(token);
         setSession({...session, user: await resolveProfile(user, token)});
         onRecipes(recipes);
-        ready = true;
+        ready = true; lastSync=Date.now();lastError='';
         await onSync();
         setStatus('Gemeinsame Sammlung beim Start aktualisiert.');
       }, 'Automatische Synchronisierung fehlgeschlagen.');
