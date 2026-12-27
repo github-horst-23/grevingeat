@@ -1,4 +1,4 @@
-/* GrevingApp shared UI v1. Keep this file identical in all five releases. */
+/* GrevingApp shared UI v2. Keep this file identical in all five releases. */
 :root[data-scheme="energy"]{--bg:#f2f6ff;--panel:#fff;--panel2:#e7efff;--line:#cad9f2;--muted:#536883;--text:#142846;--primary:#126bff;--lime:#126bff;--lime-dark:#0053d6;--accent:#f40076;--orange:#f40076;--glow:#cfe1ff;--banner-a:#dceaff;--banner-b:#f8faff;--banner-line:#aac9ff}
 :root[data-scheme="lavender"]{--bg:#f7f3ff;--panel:#fff;--panel2:#eee8ff;--line:#d9cefa;--muted:#685f82;--text:#292044;--primary:#7657ff;--lime:#7657ff;--lime-dark:#5b39dc;--accent:#ff654d;--orange:#ff654d;--glow:#e1d7ff;--banner-a:#e9e1ff;--banner-b:#fff8f6;--banner-line:#cdbdff}
 :root[data-scheme="lagoon"]{--bg:#effaf8;--panel:#fff;--panel2:#dcf3ef;--line:#bfe3dc;--muted:#4f7272;--text:#113a3c;--primary:#009b9f;--lime:#009b9f;--lime-dark:#007b80;--accent:#ff5368;--orange:#ff5368;--glow:#c4f0e9;--banner-a:#d1f2ed;--banner-b:#fff7f8;--banner-line:#99ddd3}
@@ -17,24 +17,36 @@
 :root[data-theme="dark"][data-scheme="marea"]{--bg:#0D1E1E;--panel:#173130;--panel2:#244544;--line:#396562;--muted:#A8CBC5;--text:#EFFAF5;--primary:#82C9C8;--lime-dark:#70B5B5;--accent:#F0AD94;--glow:#1C4140;--banner-a:#29504D;--banner-b:#173130;--banner-line:#40716B;--on-primary:#102C2B;--on-accent:#321C14;--lime:#82C9C8;--orange:#F0AD94;}
 :root[data-scheme="rosavelle"]{--bg:#FAF6EF;--panel:#FFFFFF;--panel2:#F2E8E7;--line:#E2CBCE;--muted:#795B64;--text:#3C2430;--primary:#7C354D;--lime-dark:#64283D;--accent:#C1445C;--glow:#EBD6D9;--banner-a:#F4E4E5;--banner-b:#FCF7EC;--banner-line:#DEC2C8;--on-primary:#FFFFFF;--on-accent:#FFFFFF;--lime:#7C354D;--orange:#C1445C;}
 :root[data-theme="dark"][data-scheme="rosavelle"]{--bg:#21151B;--panel:#33232B;--panel2:#49313B;--line:#6A4856;--muted:#D0B5C0;--text:#FFF3F2;--primary:#DDA6B8;--lime-dark:#C98FA3;--accent:#F0A0AE;--glow:#482C3A;--banner-a:#553443;--banner-b:#33232B;--banner-line:#805366;--on-primary:#301923;--on-accent:#341821;--lime:#DDA6B8;--orange:#F0A0AE;}
-:root[data-scheme="energy"]{--control-accent:#DF006B}
+:root[data-scheme="energy"]{--control-primary:#1769E0;--control-accent:#DF006B}
 :root[data-theme="dark"][data-scheme="energy"]{--control-primary:#1769E0}
 :root[data-scheme="lavender"]{--control-accent:#D43E2D}
 :root[data-scheme="lagoon"]{--control-primary:#007C80;--control-accent:#D52B48}
 :root[data-scheme="apricot"]{--control-accent:#C74B13}
 
 :root{--blue:var(--control-primary,var(--primary));--pink:var(--control-accent,var(--accent));--green:var(--control-primary,var(--primary));--on:var(--on-primary,#fff);--on-primary:#fff;--on-accent:#fff;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-.ux-header{display:flex!important;align-items:center!important;justify-content:initial!important;gap:12px!important;height:76px!important;min-height:76px!important;background:transparent!important;border-bottom:1px solid var(--line)!important;padding:8px 0!important;flex-wrap:nowrap!important;color:var(--text)!important}
-.ux-brand-group{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
-.ux-header .ux-brand-name{font:700 22px/1.2 system-ui,sans-serif!important;letter-spacing:-1px!important;color:var(--text)!important;text-decoration:none!important;white-space:nowrap;min-width:0}
-.ux-brand-name span{color:var(--accent)}
-.ux-header .ux-avatar{display:grid!important;place-items:center!important;flex:0 0 44px!important;width:44px!important;height:44px!important;min-height:44px!important;min-width:44px!important;margin:0!important;padding:0!important;border:0!important;border-radius:11px!important;font:750 17px/1 system-ui,sans-serif!important;background:var(--control-primary,var(--primary))!important;color:var(--on-primary,#fff)!important}
+.ux-header{display:flex!important;align-items:center!important;justify-content:initial!important;gap:16px!important;height:68px!important;min-height:68px!important;background:transparent!important;border:0!important;padding:8px 0!important;flex-wrap:nowrap!important;color:var(--text)!important}
+.ux-brand-group{display:flex;align-items:center;min-width:0}
+.ux-header .ux-brand-name{display:flex;align-items:center;min-height:44px;font:700 20px/1.2 system-ui,sans-serif!important;letter-spacing:-.6px!important;color:var(--text)!important;text-decoration:none!important;white-space:nowrap;min-width:0}
+.ux-brand-name span{color:var(--pink)}
+.ux-header .ux-avatar{position:relative;display:grid!important;place-items:center!important;flex:0 0 44px!important;width:44px!important;height:44px!important;min-height:44px!important;min-width:44px!important;margin:0!important;padding:0!important;border:0!important;border-radius:50%!important;font:700 17px/1 system-ui,sans-serif!important;background:var(--ux-tint)!important;color:var(--ux-tint-text)!important}
+.ux-avatar[data-sync]:not([data-sync=ready]):not([data-sync=signed-out])::after{content:"";position:absolute;right:0;bottom:0;width:12px;height:12px;border:2px solid var(--bg);border-radius:50%;background:var(--blue)}
+.ux-avatar[data-sync=error]::after,.ux-avatar[data-sync=offline]::after{background:var(--pink)!important}
+.ux-avatar[data-sync=busy]::after{animation:ux-pulse 1s ease-in-out infinite alternate}
+@keyframes ux-pulse{to{opacity:.35}}
 .ux-header-tools{display:flex;align-items:center;gap:8px;flex:none;margin-left:auto}
-.ux-header .ux-icon,.ux-header .ux-menu-toggle{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;min-height:44px;min-width:44px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--blue)}
-.ux-header .ux-icon[hidden]{display:none!important}.ux-icon svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.ux-header .ux-menu-toggle{position:static;box-shadow:none;border-radius:12px}
+.ux-header .ux-icon{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;min-height:44px;min-width:44px;padding:10px;border:0;border-radius:50%;background:var(--ux-tint);color:var(--ux-tint-text)}
+.ux-header .ux-icon[hidden],.ux-legacy-control{display:none!important}.ux-icon svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* Tab bar: inside the header on wide screens, fixed at the bottom on phones. */
+.ux-tabs{display:flex!important;gap:4px;margin:0;padding:0;background:transparent}
+.ux-tabs>a,.ux-tabs>button{display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;margin:0;padding:8px 14px;border:0;border-radius:22px;background:transparent;box-shadow:none;color:var(--muted);font:600 15px/1.2 system-ui,sans-serif;text-decoration:none;cursor:pointer}
+.ux-tabs>:is(a,button):hover{background:var(--panel2);box-shadow:none}
+.ux-tabs>:is(.active,[aria-current]){color:var(--ux-tint-text);background:var(--ux-tint)}
+.ux-tabs .menu-link-inner{display:flex;align-items:center;gap:8px;min-width:0}
+.ux-tabs svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .ux-sync-status{max-width:880px;margin:10px auto 0;color:var(--muted);font:500 12px/1.5 system-ui,sans-serif;overflow-wrap:anywhere;min-height:18px}
-.ux-sync-status[data-state=error]{color:var(--accent)}.ux-legacy-status{display:none!important}
+.ux-sync-status:is([data-state=ready],[data-state=busy]){display:none}.ux-sync-status:is([data-state=error],[data-state=offline]){color:var(--pink)}
+.ux-back{display:inline-flex;align-items:center;min-height:44px;padding:0 8px 0 0;border:0;background:transparent;color:var(--ux-tint-text);font-weight:600;grid-column:1/-1;justify-self:start}
+.ux-help-actions{display:flex;flex-wrap:wrap;gap:8px;margin-block:12px}.ux-help-actions button{min-height:48px;padding:10px 18px;border:0;border-radius:24px;background:var(--ux-tint);color:var(--ux-tint-text);font-weight:650}.ux-help-actions button[hidden]{display:none}.ux-legacy-status{display:none!important}
 .ux-settings .ux-appearance,.ux-settings .ux-account{min-width:0}
 .ux-settings .ux-display-help,.ux-password p,.ux-help p{font-size:.875rem;line-height:1.6;overflow-wrap:anywhere}
 .ux-settings form label{display:grid;gap:6px;min-width:0;margin-block:12px}
@@ -45,25 +57,47 @@
 .ux-help{grid-column:1/-1;margin-top:16px}.ux-help h2{font-size:1.2rem}
 .ux-update{display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:880px;margin:16px auto;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--text)}
 .ux-update[hidden]{display:none!important}.ux-update p{font-size:.875rem;line-height:1.5;margin:6px 0}.ux-update h2{font-size:1rem;margin:0}.ux-update .actions{display:flex;gap:8px;flex-wrap:wrap;margin:0}.ux-update button{min-height:44px}
-.ux-menu-panel{background:var(--panel)!important;border-color:var(--line)!important;border-radius:20px!important;padding:10px!important;box-shadow:0 18px 50px #07172b26!important}
-.ux-menu-panel svg{width:26px;height:26px;flex:0 0 26px;fill:none;stroke:var(--blue);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.ux-menu-panel a,.ux-menu-panel button{min-height:54px;border-radius:12px!important;font:650 14px/1.4 system-ui,sans-serif!important}
-@media(min-width:651px){.ux-menu-panel{position:fixed;top:88px!important;bottom:auto!important;left:max(16px,calc((100vw - 1060px)/2 + 30px))!important;right:auto!important;width:290px!important;display:block}.ux-menu-panel[hidden]{display:none!important}}
 @media(max-width:650px){
- .ux-header{height:auto!important;min-height:64px!important;gap:8px!important;flex-wrap:wrap!important;padding-block:10px!important}
- .ux-header .ux-brand-name{font-size:20px!important}.ux-brand-group{gap:8px}
- .ux-header .ux-menu-toggle{position:fixed!important;z-index:32!important;right:18px!important;bottom:calc(18px + env(safe-area-inset-bottom))!important;top:auto!important;width:56px!important;height:56px!important;min-width:56px!important;min-height:56px!important;border:0!important;border-radius:50%!important;padding:16px!important;background:var(--control-primary,var(--primary))!important;color:var(--on-primary,#fff)!important;box-shadow:0 9px 28px color-mix(in srgb,var(--primary) 35%,transparent)!important}
- .ux-header .ux-menu-toggle[aria-expanded=true]{background:var(--control-accent,var(--accent))!important;color:var(--on-accent,#fff)!important}
- .ux-menu-panel{top:auto!important;bottom:calc(86px + env(safe-area-inset-bottom))!important;left:12px!important;right:12px!important;width:calc(100% - 24px)!important;max-height:calc(100dvh - 118px - env(safe-area-inset-bottom));grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;border-radius:22px!important}
- .ux-menu-panel:not([hidden]){display:grid!important}.ux-menu-panel[hidden]{display:none!important}.ux-menu-panel a,.ux-menu-panel button{min-height:64px;font-size:13px!important}
+ .ux-header{height:60px!important;min-height:60px!important}
+ .ux-tabs{position:fixed;z-index:30;left:0;right:0;bottom:0;gap:0;padding:4px max(4px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left));border-top:1px solid var(--line);background:var(--panel)}
+ .ux-tabs>a,.ux-tabs>button{flex:1 1 0;min-height:56px;padding:4px 2px;border-radius:14px;font-size:12px}
+ .ux-tabs>:is(a,button):hover,.ux-tabs>:is(.active,[aria-current]){background:transparent}
+ .ux-tabs .menu-link-inner{flex-direction:column;gap:4px;max-width:100%;text-align:center}
+ .ux-tabs svg{width:24px;height:24px}
+ /* The bar would sit on top of the on-screen keyboard. */
+ html:has(:is(input:not([type=checkbox],[type=radio],[type=file]),textarea):focus) .ux-tabs{display:none!important}
  .ux-settings .ux-password button,.ux-settings .ux-password .actions{width:100%}.ux-settings .ux-password .actions{display:grid;grid-template-columns:minmax(0,1fr)}
  .ux-update{align-items:stretch;flex-direction:column;padding:14px}.ux-update .actions{display:grid;grid-template-columns:1fr 1fr}.ux-update button{min-height:48px;padding:10px 8px}
- .ux-sync-status{font-size:12px;margin-top:10px}.app-shell{padding-bottom:calc(104px + env(safe-area-inset-bottom))!important}
+ .ux-sync-status{font-size:12px;margin-top:10px}.app-shell{padding-bottom:calc(32px + env(safe-area-inset-bottom))!important}.ux-has-tabs .app-shell{padding-bottom:calc(92px + env(safe-area-inset-bottom))!important}
+ .ux-has-tabs :is(.toast,#toast){bottom:calc(80px + env(safe-area-inset-bottom))}
 }
-@media(max-width:380px){.ux-header .ux-brand-name{font-size:18px!important}.ux-header-tools{gap:6px}}
-@media(prefers-reduced-motion:reduce){.ux-menu-panel,.ux-menu-panel *{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){.ux-avatar::after{animation:none!important}}
 
 :root[data-scheme][data-theme]{--blue:var(--control-primary,var(--primary));--pink:var(--control-accent,var(--accent));--green:var(--control-primary,var(--primary));--on:var(--on-primary,#fff)}
 .ux-replaced-theme,.ux-legacy-display-help{display:none!important}.ux-appearance .form-grid,.ux-appearance .settings-grid{align-items:start}.ux-settings>h1{grid-column:1/-1}
 
 .ux-appearance select{width:100%;min-height:48px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--text);font:inherit}
+
+/* Calm surfaces: flat ground, cards without outlines, one filled action, everything else tinted. */
+:root[data-scheme][data-theme]{--ux-tint:color-mix(in srgb,var(--blue) 12%,var(--panel));--ux-tint-text:color-mix(in srgb,var(--blue) 82%,#000)}
+:root[data-scheme][data-theme=dark]{--ux-tint:color-mix(in srgb,var(--blue) 26%,var(--panel));--ux-tint-text:color-mix(in srgb,var(--blue) 45%,#fff)}
+:root[data-scheme] body{background:var(--bg)}
+:root[data-scheme] :is(.card,.panel,.metric,.overview){border-color:transparent;box-shadow:none}
+:root[data-scheme][data-theme] :is(.button.secondary,.button.accent,button.secondary){background:var(--ux-tint);border-color:transparent;color:var(--ux-tint-text)}
+:root[data-scheme][data-theme] :is(.button.secondary,.button.accent,button.secondary):hover{background:color-mix(in srgb,var(--blue) 20%,var(--panel))}
+:root[data-scheme][data-theme] .button.danger{background:color-mix(in srgb,var(--pink) 12%,var(--panel));border-color:transparent;color:color-mix(in srgb,var(--pink) 80%,var(--text))}
+:is(.button,button.primary){border-radius:24px}
+/* The former menu button; hidden before the script has run, too. */
+.menu-toggle{display:none!important}
+/* Main action of a page: in place on wide screens, within thumb reach on phones. */
+.ux-actionbar{display:flex;align-items:center;gap:10px}
+@media(max-width:650px){
+ .ux-actionbar{position:fixed;z-index:20;left:0;right:0;bottom:0;margin:0!important;padding:12px max(16px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:var(--bg)}
+ .ux-has-tabs .ux-actionbar{bottom:calc(65px + env(safe-area-inset-bottom));padding-bottom:12px}
+ .ux-actionbar>button{flex:1 1 0;width:auto!important;min-height:52px!important;margin:0!important;border-radius:26px;font-size:16px!important;font-weight:650}
+ .app-shell:has(.ux-actionbar){padding-bottom:calc(112px + env(safe-area-inset-bottom))!important}
+ .ux-has-tabs .app-shell:has(.ux-actionbar){padding-bottom:calc(168px + env(safe-area-inset-bottom))!important}
+ .ux-has-tabs body:has(.ux-actionbar) :is(.toast,#toast){bottom:calc(152px + env(safe-area-inset-bottom))}
+ html:has(:is(input:not([type=checkbox],[type=radio],[type=file]),textarea):focus) .ux-actionbar{display:none}
+}
+:root[data-scheme][data-theme] .eyebrow{color:var(--ux-tint-text)}

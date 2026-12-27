@@ -1,4 +1,4 @@
-/* Shared GrevingApp interface v1. No budget, shopping, fitness or health data access. */
+/* Shared GrevingApp interface v2. No budget, shopping, fitness or health data access. */
 (function (global) {
   'use strict';
   const schemes = ['energy','lavender','lagoon','apricot','verdelia','noctara','iriselle','marea','rosavelle'];
@@ -35,7 +35,7 @@
   function clean(form) { if(form){dirty.delete(form);delete form.dataset.uxDirty;}else for(const f of changed()){dirty.delete(f);delete f.dataset.uxDirty;} }
   function confirmLeave() { if(!changed().length)return true; if(!confirm('Ungespeicherte Eingaben verwerfen?'))return false;clean();return true; }
   global.addEventListener('beforeunload',event=>{if(changed().length){event.preventDefault();event.returnValue='';}});
-  const icons={install:'<path d="M12 3v12m-4-4 4 4 4-4M5 15v5h14v-5"/>',sync:'<path d="M20 11a8 8 0 0 0-14.9-3M4 5v3h3M4 13a8 8 0 0 0 14.9 3M20 19v-3h-3"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>'};
+  const icons={install:'<path d="M12 3v12m-4-4 4 4 4-4M5 15v5h14v-5"/>',sync:'<path d="M20 11a8 8 0 0 0-14.9-3M4 5v3h3M4 13a8 8 0 0 0 14.9 3M20 19v-3h-3"/>'};
   function setIcon(button,name){if(!button)return;const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.innerHTML=icons[name];for(const child of [...button.childNodes])if(child.nodeType===3||child.nodeName.toLowerCase()==='svg')child.remove();button.prepend(svg);}
   function passwordMessage(error) {
     const map={current_password_mismatch:'Das aktuelle Passwort ist nicht korrekt.',invalid_credentials:'Das aktuelle Passwort ist nicht korrekt.',weak_password:'Das neue Passwort erfüllt die Passwortregeln deines Kontos nicht.',same_password:'Bitte ein anderes neues Passwort wählen.',reauthentication_needed:'Bitte einen Bestätigungscode anfordern und zusammen mit deinen Passwörtern eingeben.',reauthentication_not_valid:'Der Code ist ungültig oder abgelaufen. Bitte einen neuen Code anfordern.',insufficient_aal:'Bitte mit Zwei-Faktor-Bestätigung erneut anmelden.'};
@@ -49,20 +49,27 @@
     header.classList.add('ux-header');
     const group=document.createElement('div');group.className='ux-brand-group';
     const previous=profile.parentElement;
-    group.append(profile,brand);header.prepend(group);
+    group.append(brand);header.prepend(group);
     if(previous!==header&&!previous.childNodes.length)previous.remove();
     profile.classList.add('ux-avatar');brand.classList.add('ux-brand-name');
     const tools=document.createElement('div');tools.className='ux-header-tools';
     for(const button of [install,update,sync])if(button){button.classList.add('ux-icon');tools.append(button);}
     for(const empty of header.querySelectorAll('.header-tools'))if(!empty.childNodes.length)empty.remove();
+    tools.append(profile);
+    // The former menu is the tab bar now. Settings move behind the account button.
+    const toggle=q(config.toggle);if(toggle)toggle.classList.add('ux-legacy-control');
+    const settingsItem=menu?.querySelector('[data-route=settings],[data-view=settings],[data-page=settings],#settings-nav');
+    if(settingsItem)settingsItem.classList.add('ux-legacy-control');
+    const tabs=menu?[...menu.children].filter(item=>item!==settingsItem):[];
+    if(menu){menu.classList.remove('menu-panel');menu.classList.add(tabs.length>1?'ux-tabs':'ux-legacy-control');document.documentElement.classList.toggle('ux-has-tabs',tabs.length>1);header.append(menu);}
     header.append(tools);
-    const toggle=q(config.toggle);if(toggle){toggle.classList.add('ux-menu-toggle');header.prepend(toggle);setIcon(toggle,'menu');}
-    if(menu)menu.classList.add('ux-menu-panel');setIcon(install,'install');setIcon(sync,'sync');
+    // Both controls stay in the page because each app updates them; settings offer them as plain buttons.
+    for(const button of [install,sync])if(button)button.classList.add('ux-legacy-control');
     const bar=document.createElement('div');bar.className='ux-sync-status';bar.setAttribute('role','status');bar.setAttribute('aria-live','polite');header.after(bar);
     if(q('#sessionBar'))q('#sessionBar').classList.add('ux-legacy-status');
-    profile.onclick=()=>{if(config.state?.().busy)return;if(config.ownDirty||confirmLeave())config.home();};
+    profile.onclick=()=>{if(settingsItem)settingsItem.click();else if(config.ownDirty||confirmLeave())config.home();global.scrollTo(0,0);};
     brand.onclick=event=>{event.preventDefault();if(config.state?.().busy)return;if(config.ownDirty||confirmLeave())config.home();};
-    for(const b of [profile,brand]){b.title='Startseite öffnen';b.setAttribute('aria-label','Startseite öffnen');}
+    brand.title='Startseite öffnen';brand.setAttribute('aria-label','Startseite öffnen');
     async function auth(path,body,method='GET') {
       const account=id();if(!account)throw Error('Bitte zuerst anmelden.');
       const token=await config.token();if(id()!==account)throw Error('Das angemeldete Konto hat sich geändert.');
@@ -122,6 +129,7 @@
     function organize() {
       settingsRoot=typeof config.settings==='function'?config.settings():q(config.settings);if(!settingsRoot||!settingsRoot.getClientRects().length)return;
       settingsRoot.classList.add('ux-settings');
+      if(tabs.length<2&&!settingsRoot.querySelector('.ux-back')){const back=document.createElement('button');back.type='button';back.className='ux-back';back.textContent='‹ '+(tabs[0]?.textContent.trim()||'Zurück');back.onclick=()=>{if(config.ownDirty||confirmLeave())config.home();};settingsRoot.prepend(back);}
       const title=settingsRoot.querySelector('h1');if(title&&title.textContent!=='Einstellungen')title.textContent='Einstellungen';
       let appearance,account;const extras=[];
       for(const heading of settingsRoot.querySelectorAll('h2')){
@@ -141,7 +149,7 @@ if(!appearance.querySelector('.ux-display-help')){const p=document.createElement
       if(appearance&&account&&appearance.parentElement===account.parentElement&&appearance.nextElementSibling!==account)appearance.after(account);
       // Account and display come first; domain-specific controls and data tools stay intact.
       if(account&&appearance&&account.parentElement===appearance.parentElement)for(const card of extras)if(card.parentElement===account.parentElement&&card.compareDocumentPosition(account)&Node.DOCUMENT_POSITION_FOLLOWING)account.after(card);
-      if(!settingsRoot.querySelector('.ux-help')){const help=document.createElement('section');help.className='card panel ux-help';help.innerHTML='<h2>App und Hilfe</h2><p class="ux-version"></p><p>Installation: Im Browsermenü „App installieren“ oder auf iPhone/iPad in Safari „Teilen → Zum Home-Bildschirm hinzufügen“ wählen.</p><p class="ux-offline-help"></p>';settingsRoot.append(help);help.querySelector('.ux-version').textContent=config.name+' · Version '+config.version;help.querySelector('.ux-offline-help').textContent=config.offline||'Zum Synchronisieren benötigst du eine Internetverbindung.';}
+      if(!settingsRoot.querySelector('.ux-help')){const help=document.createElement('section');help.className='card panel ux-help';help.innerHTML='<h2>App und Hilfe</h2><p class="ux-help-status"></p><div class="ux-help-actions"><button type="button" class="ux-help-sync">Jetzt synchronisieren</button><button type="button" class="ux-help-install">App installieren</button></div><p class="ux-version"></p><p>Installation: Im Browsermenü „App installieren“ oder auf iPhone/iPad in Safari „Teilen → Zum Home-Bildschirm hinzufügen“ wählen.</p><p class="ux-offline-help"></p>';settingsRoot.append(help);help.querySelector('.ux-help-sync').onclick=()=>sync?.click();help.querySelector('.ux-help-install').onclick=()=>install?.click();help.querySelector('.ux-version').textContent=config.name+' · Version '+config.version;help.querySelector('.ux-offline-help').textContent=config.offline||'Zum Synchronisieren benötigst du eine Internetverbindung.';}
     }
     let queued=false;
     function paint(){
@@ -149,12 +157,20 @@ if(!appearance.querySelector('.ux-display-help')){const p=document.createElement
       const state=config.state?.()||{},text=!navigator.onLine?'Offline':sending||state.busy?'Wird gespeichert / synchronisiert …':state.error?'Synchronisierung fehlgeschlagen':account?(state.ready?'Synchronisiert':'Noch nicht synchronisiert'):'Nicht angemeldet';
       const detail=state.error?String(state.error):state.time?'Stand '+new Date(state.time).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'';
       if(bar.textContent!==text+(detail?' · '+detail:''))bar.textContent=text+(detail?' · '+detail:'');
-      bar.dataset.state=!navigator.onLine?'offline':state.error?'error':state.ready?'ready':'idle';
+      const mode=!navigator.onLine?'offline':sending||state.busy?'busy':state.error?'error':!account?'signed-out':state.ready?'ready':'idle';
+      if(bar.dataset.state!==mode)bar.dataset.state=mode;
+      if(profile.dataset.sync!==mode)profile.dataset.sync=mode;
       const check=sync?.querySelector('#cloudCheck,#cloud-check,.cloud-check');if(check){const hidden=!account||!state.ready||Boolean(state.busy)||!navigator.onLine;if(check.hidden!==hidden)check.hidden=hidden;}
       if(sync){sync.title=account?'Jetzt synchronisieren':'Anmelden und synchronisieren';sync.setAttribute('aria-label',sync.title);sync.setAttribute('aria-busy',String(Boolean(state.busy)));}
       if(install){const hidden=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;if(install.hidden!==hidden)install.hidden=hidden;}
-      profile.title='Startseite öffnen';profile.setAttribute('aria-label','Startseite öffnen');
+      const label='Konto und Einstellungen · '+text;if(profile.title!==label){profile.title=label;profile.setAttribute('aria-label',label);}
       organize();
+      const help=settingsRoot?.querySelector('.ux-help');
+      if(help){const line=help.querySelector('.ux-help-status'),full=text+(detail?' · '+detail:''),syncButton=help.querySelector('.ux-help-sync'),installButton=help.querySelector('.ux-help-install');
+        if(line.textContent!==full)line.textContent=full;
+        if(syncButton.hidden!==(!account||!sync))syncButton.hidden=!account||!sync;
+        if(syncButton.disabled!==Boolean(state.busy))syncButton.disabled=Boolean(state.busy);
+        if(installButton.hidden!==(!install||install.hidden))installButton.hidden=!install||install.hidden;}
     }
     function queue(){if(!queued){queued=true;requestAnimationFrame(paint);}}
     const observer=new MutationObserver(queue);observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','data-ux-settings']});
