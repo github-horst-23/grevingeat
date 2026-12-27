@@ -63,13 +63,14 @@ export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () =>
   function setBusy(value) { busy = value; paintAccount(); }
 
   async function request(path, {method = 'GET', token, body, prefer, timeout = 20_000} = {}) {
-    const response = await fetch(supabaseConfig.url + path, {
+    let response;
+    try { response = await fetch(supabaseConfig.url + path, {
       method, cache: 'no-store', signal: AbortSignal.timeout(path.startsWith('/functions/') ? 110_000 : timeout), headers: {
         apikey: supabaseConfig.publishableKey, 'Content-Type': 'application/json',
         ...(token ? {Authorization: 'Bearer ' + token} : {}),
         ...(prefer ? {Prefer: prefer} : {}),
       }, body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    }); } catch { throw new Error(navigator.onLine ? 'Keine Verbindung zum Server. Bitte später erneut versuchen.' : 'Keine Internetverbindung.'); }
     if (!response.ok) {
       const messages = {
         400: 'Anfrage abgelehnt. Prüfe deine Eingaben.',
@@ -262,6 +263,7 @@ export function connectCloud(onRecipes, {onSignIn = () => {}, beforeSync = () =>
     get lastSync() { return lastSync; },
     get lastError() { return lastError; },
     accessToken: access,
+    sync: synchronize,
     get busy() { return busy; },
     async schemePreference(scheme) {
       const userId = session?.user?.id;

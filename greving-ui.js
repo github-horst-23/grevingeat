@@ -151,6 +151,20 @@ if(!appearance.querySelector('.ux-display-help')){const p=document.createElement
       if(account&&appearance&&account.parentElement===appearance.parentElement)for(const card of extras)if(card.parentElement===account.parentElement&&card.compareDocumentPosition(account)&Node.DOCUMENT_POSITION_FOLLOWING)account.after(card);
       if(!settingsRoot.querySelector('.ux-help')){const help=document.createElement('section');help.className='card panel ux-help';help.innerHTML='<h2>App und Hilfe</h2><p class="ux-help-status"></p><div class="ux-help-actions"><button type="button" class="ux-help-sync">Jetzt synchronisieren</button><button type="button" class="ux-help-install">App installieren</button></div><p class="ux-version"></p><p>Installation: Im Browsermenü „App installieren“ oder auf iPhone/iPad in Safari „Teilen → Zum Home-Bildschirm hinzufügen“ wählen.</p><p class="ux-offline-help"></p>';settingsRoot.append(help);help.querySelector('.ux-help-sync').onclick=()=>sync?.click();help.querySelector('.ux-help-install').onclick=()=>install?.click();help.querySelector('.ux-version').textContent=config.name+' · Version '+config.version;help.querySelector('.ux-offline-help').textContent=config.offline||'Zum Synchronisieren benötigst du eine Internetverbindung.';}
     }
+    // Android's back gesture: one history entry per open sub-view. config.level() counts them, config.back() closes the top one.
+    let depth=global.history.state?.grevingDepth||0,rewinding=false;
+    function syncHistory(){
+      if(!config.level||rewinding)return;
+      const level=config.level();
+      if(depth>level){rewinding=true;global.history.go(level-depth);}
+      else while(depth<level)global.history.pushState({grevingDepth:++depth},'');
+    }
+    if(config.level)global.addEventListener('popstate',event=>{
+      depth=event.state?.grevingDepth||0;
+      if(rewinding)rewinding=false;
+      else if(depth<config.level())config.back();
+      queue();
+    });
     let queued=false;
     function paint(){
       queued=false;for(const form of dirty.keys())if(!form.isConnected)dirty.delete(form);const account=id();if(lastAccount!==account){lastAccount=account;sequence++;void refreshColor();}
@@ -164,7 +178,7 @@ if(!appearance.querySelector('.ux-display-help')){const p=document.createElement
       if(sync){sync.title=account?'Jetzt synchronisieren':'Anmelden und synchronisieren';sync.setAttribute('aria-label',sync.title);sync.setAttribute('aria-busy',String(Boolean(state.busy)));}
       if(install){const hidden=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;if(install.hidden!==hidden)install.hidden=hidden;}
       const label='Konto und Einstellungen · '+text;if(profile.title!==label){profile.title=label;profile.setAttribute('aria-label',label);}
-      organize();
+      organize();syncHistory();
       const help=settingsRoot?.querySelector('.ux-help');
       if(help){const line=help.querySelector('.ux-help-status'),full=text+(detail?' · '+detail:''),syncButton=help.querySelector('.ux-help-sync'),installButton=help.querySelector('.ux-help-install');
         if(line.textContent!==full)line.textContent=full;

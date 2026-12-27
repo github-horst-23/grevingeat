@@ -17,12 +17,13 @@ const cloud = connectCloud(items => {
   if (page === 'detail' || page === 'editor') go('all');
   else if (page === 'all' || page === 'favorites') renderList();
 }, {
-  onAccountChange: id => schemeSync.setAccount(id),
+  onAccountChange: id => { schemeSync.setAccount(id); paintAppearance(); },
   onSync: () => schemeSync.sync(),
   onSignIn: () => { go('settings'); if (!cloud.active) $('#cloudPanel input[name=email]').focus(); },
   beforeSync: () => !window.GrevingUX || window.GrevingUX.confirmLeave(),
 });
 let page = 'all';
+let listPage = 'all';
 let current = null;
 let portions = 1;
 let cooking = false;
@@ -87,6 +88,7 @@ function go(next) {
   if (page === 'editor' && next !== 'editor' && window.GrevingUX && !window.GrevingUX.confirmLeave()) return;
   editorVersion++;
   page = next;
+  if (page === 'all' || page === 'favorites') listPage = page;
   for (const id of ['collection', 'settings', 'detail', 'editor']) {
     $('#' + id).hidden = id !== (['all', 'favorites'].includes(page) ? 'collection' : page);
   }
@@ -165,7 +167,16 @@ function renderList() {
     }
     cards.append(group);
   }
-  if (!matches.length) cards.append(node('p', recipes.length ? 'Keine passenden Rezepte.' : 'Deine Rezeptsammlung ist noch leer.', 'panel muted'));
+  if (!matches.length) cards.append(node('p', emptyListText(), 'panel muted'));
+}
+function emptyListText() {
+  if (recipes.length) return 'Keine passenden Rezepte.';
+  if (!cloud.active || cloud.ready) return 'Deine Rezeptsammlung ist noch leer.';
+  return cloud.lastError ? 'Die gemeinsamen Rezepte konnten nicht geladen werden. Sie erscheinen, sobald wieder eine Verbindung besteht.'
+    : 'Gemeinsame Rezepte werden geladen …';
+}
+function refreshEmptyList() {
+  if (!recipes.length && (page === 'all' || page === 'favorites')) renderList();
 }
 function parseAmount(input) {
   const text = input.trim().replaceAll(',', '.');
@@ -480,7 +491,6 @@ appearance.onsubmit = event => {
 $('#theme').onclick = () => saveAppearance({...preferences, ...Object.fromEntries(new FormData(appearance)),
   theme: preferences.theme === 'dark' ? 'light' : 'dark'});
 paintAppearance();
-go(preferences.startPage === 'favorites' ? 'favorites' : 'all');
 
 const install = $('#install');
 const ios = /iPad|iPhone|iPod/i.test(navigator.userAgent)
@@ -504,7 +514,16 @@ install.onclick = async () => {
   install.hidden = true;
   await prompt.prompt();
 };
-cloud.start();
+const startPage = () => preferences.startPage === 'favorites' ? 'favorites' : 'all';
+// start() restores the account and its display settings before its first request.
+const starting = cloud.start();
+go(startPage());
+starting.then(refreshEmptyList);
+window.addEventListener('online', async () => {
+  if (!cloud.active || cloud.ready) return;
+  await cloud.sync();
+  refreshEmptyList();
+});
 setupUpdates({beforeUpdate: () => {
   if (cloud.busy || importing || shopping.busy) {
     $('#updateStatus').textContent = 'Bitte warte, bis Speichern, Import oder Synchronisierung abgeschlossen ist.';
@@ -514,7 +533,9 @@ setupUpdates({beforeUpdate: () => {
   return page !== 'editor' || confirm('Jetzt aktualisieren? Ungespeicherte Eingaben im Rezeptformular gehen dabei verloren.');
 }});
 
-const grevingInterface=window.GrevingUX?.mount({app:'eat',name:'GrevingEat',version:'UX 2',url:cloud.config.url,key:cloud.config.publishableKey,
+const grevingInterface=window.GrevingUX?.mount({app:'eat',name:'GrevingEat',version:'UX 3',url:cloud.config.url,key:cloud.config.publishableKey,
  profile:'#profileMark',brand:'a.brand',menu:'#appMenu',toggle:'#menuToggle',sync:'#syncBtn',install:'#install',update:'#updateApp',settings:'#settings',account:()=>cloud.account,token:()=>cloud.accessToken(),
+ level:()=>{const list=listPage===startPage()?0:1;return page==='settings'?1:page==='detail'?list+1:page==='editor'?list+(editId?2:1):list;},
+ back:()=>{if(page==='editor'&&editId)$('#cancel').click();else go(page==='detail'||page==='editor'?listPage:startPage());},
  home:()=>go('all'),state:()=>({busy:cloud.busy,ready:cloud.ready,error:cloud.lastError,time:cloud.lastSync}),defaults:()=>preferences,
  applyScheme:scheme=>{preferences.scheme=scheme;document.documentElement.dataset.scheme=scheme;},offline:'Ohne Anmeldung bleibt die lokale Rezeptsammlung auf diesem Gerät. Änderungen an der gemeinsamen Sammlung benötigen Internet.'});

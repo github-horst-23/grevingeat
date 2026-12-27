@@ -71,6 +71,10 @@
  .ux-sync-status{font-size:12px;margin-top:10px}.app-shell{padding-bottom:calc(32px + env(safe-area-inset-bottom))!important}.ux-has-tabs .app-shell{padding-bottom:calc(92px + env(safe-area-inset-bottom))!important}
  .ux-has-tabs :is(.toast,#toast){bottom:calc(80px + env(safe-area-inset-bottom))}
 }
+/* Phones in landscape: the full name and all tabs share one row. */
+@media(min-width:651px) and (max-width:900px){
+ .ux-brand-group{flex:none}.ux-tabs>a,.ux-tabs>button{padding:8px;font-size:14px}.ux-tabs .menu-link-inner{gap:5px}
+}
 @media(prefers-reduced-motion:reduce){.ux-avatar::after{animation:none!important}}
 
 :root[data-scheme][data-theme]{--blue:var(--control-primary,var(--primary));--pink:var(--control-accent,var(--accent));--green:var(--control-primary,var(--primary));--on:var(--on-primary,#fff)}
@@ -86,6 +90,8 @@
 :root[data-scheme][data-theme] :is(.button.secondary,.button.accent,button.secondary){background:var(--ux-tint);border-color:transparent;color:var(--ux-tint-text)}
 :root[data-scheme][data-theme] :is(.button.secondary,.button.accent,button.secondary):hover{background:color-mix(in srgb,var(--blue) 20%,var(--panel))}
 :root[data-scheme][data-theme] .button.danger{background:color-mix(in srgb,var(--pink) 12%,var(--panel));border-color:transparent;color:color-mix(in srgb,var(--pink) 80%,var(--text))}
+:root[data-scheme][data-theme=dark] .button.danger{color:color-mix(in srgb,var(--pink) 45%,#fff)}
+:root[data-scheme][data-theme=dark] .pill{background:var(--ux-tint);color:var(--ux-tint-text)}
 :is(.button,button.primary){border-radius:24px}
 /* The former menu button; hidden before the script has run, too. */
 .menu-toggle{display:none!important}

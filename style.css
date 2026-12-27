@@ -179,3 +179,11 @@ input,select,textarea{max-width:100%}
 .recipe-icon[data-category=Snack]{--tile:#5a5fc7}
 .recipe-toolbar button{border:0;border-radius:24px}.recipe-toolbar .favorite{border-radius:50%}
 :root[data-density=compact] .recipe-group .card{padding-block:5px}:root[data-density=compact] .recipe-icon{width:40px;height:40px}
+
+/* Übertragen bleibt auch bei langen Zutatenlisten erreichbar. */
+.shopping-dialog .actions{position:sticky;bottom:0;z-index:1;margin:0;padding-block:12px;border-top:1px solid var(--line);background:var(--panel)}
+#shoppingStatus{flex:1 0 100%;grid-column:1/-1;margin:0}
+@media(max-width:650px){.shopping-dialog .actions{grid-template-columns:repeat(2,minmax(0,1fr))}#shoppingSubmit[hidden]+button{grid-column:1/-1}}
+:root[data-scheme][data-theme=dark] .danger{color:color-mix(in srgb,var(--pink) 45%,#fff)}
+:root[data-scheme][data-theme=dark] :is(main,dialog) a{color:var(--ux-tint-text)}
+@media(max-width:650px){.shopping-dialog .shopping-ingredients{max-height:26dvh}}
