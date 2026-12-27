@@ -72,8 +72,15 @@ async function persist(next, status = $('#globalStatus')) {
     return false;
   }
 }
-for (const category of categories) {
-  $('#filter').add(new Option(category, category));
+let categoryFilter = '';
+for (const category of ['', ...categories]) {
+  const chip = button(category || 'Alle', () => {
+    categoryFilter = category;
+    for (const other of $('#filter').children) other.setAttribute('aria-pressed', String(other === chip));
+    renderList();
+  });
+  chip.setAttribute('aria-pressed', String(!category));
+  $('#filter').append(chip);
   $('#recipeForm').elements.category.add(new Option(category, category));
 }
 function go(next) {
@@ -115,12 +122,26 @@ function favoriteButton(recipe) {
   paintFavorite(control, recipe);
   return control;
 }
+const categoryIcons = {
+  Backen: '<path d="M4 12h16v8H4zM4 16c3 2 5-2 8 0s5-2 8 0M12 12V7M12 4v.01"/>',
+  Vorspeise: '<path d="M4 12h16a8 8 0 0 1-16 0ZM8 20h8M9 8c0-2 2-2 2-4M14 8c0-2 2-2 2-4"/>',
+  Suppe: '<path d="M5 10h14v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3zM3 10h18M9 3v3M15 3v3"/>',
+  Dessert: '<path d="M7 11h10l-5 10zM6 11a6 6 0 0 1 12 0"/>',
+  Snack: '<path d="M12 7c-4-3-8 0-7 6 1 5 4 8 7 6 3 2 6-1 7-6 1-6-3-9-7-6Zm0 0c0-2 1-4 3-4"/>',
+};
+function categoryIcon(category) {
+  const icon = node('span', undefined, 'recipe-icon');
+  icon.dataset.category = category;
+  icon.setAttribute('aria-hidden', 'true');
+  icon.innerHTML = '<svg viewBox="0 0 24 24">' + (categoryIcons[category] || '<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 1-4 5-4 9h4"/>') + '</svg>';
+  return icon;
+}
 function renderList() {
   $('#heading').textContent = page === 'favorites'
     ? (cloud.active ? 'Gemeinsame Favoriten' : 'Favoriten')
-    : (cloud.active ? 'Gemeinsame Rezeptsammlung' : 'Rezeptsammlung');
+    : (cloud.active ? 'Gemeinsame Rezepte' : 'Rezepte');
   const query = $('#search').value.trim().toLocaleLowerCase('de');
-  const category = $('#filter').value;
+  const category = categoryFilter;
   const matches = recipes.filter(item => (!category || item.category === category)
     && (page !== 'favorites' || item.favorite)
     && [item.title, ...item.ingredients.map(row => row.name)].some(text => text.toLocaleLowerCase('de').includes(query)));
@@ -137,8 +158,9 @@ function renderList() {
       const title = node('h3');
       title.append(button(recipe.title, () => openRecipe(recipe.id), 'open'));
       const info = node('div');
-      info.append(title);
-      card.append(info, favoriteButton(recipe));
+      const count = recipe.ingredients.length;
+      info.append(title, node('small', recipe.servings + (recipe.servings === 1 ? ' Portion · ' : ' Portionen · ') + count + (count === 1 ? ' Zutat' : ' Zutaten')));
+      card.append(categoryIcon(category), info, favoriteButton(recipe));
       group.append(card);
     }
     cards.append(group);
@@ -377,7 +399,6 @@ $('#photoImport').onsubmit = event => {
 document.querySelectorAll('[data-page]').forEach(tab => tab.onclick = () => go(tab.dataset.page));
 $('.brand').onclick = event => { event.preventDefault(); go('all'); };
 $('#search').oninput = renderList;
-$('#filter').onchange = renderList;
 $('#new').onclick = () => edit();
 $('#cancel').onclick = () => editId ? openRecipe(editId) : go('all');
 $('#addIngredient').onclick = () => addIngredient();
@@ -493,7 +514,7 @@ setupUpdates({beforeUpdate: () => {
   return page !== 'editor' || confirm('Jetzt aktualisieren? Ungespeicherte Eingaben im Rezeptformular gehen dabei verloren.');
 }});
 
-const grevingInterface=window.GrevingUX?.mount({app:'eat',name:'GrevingEat',version:'UX 1',url:cloud.config.url,key:cloud.config.publishableKey,
+const grevingInterface=window.GrevingUX?.mount({app:'eat',name:'GrevingEat',version:'UX 2',url:cloud.config.url,key:cloud.config.publishableKey,
  profile:'#profileMark',brand:'a.brand',menu:'#appMenu',toggle:'#menuToggle',sync:'#syncBtn',install:'#install',update:'#updateApp',settings:'#settings',account:()=>cloud.account,token:()=>cloud.accessToken(),
  home:()=>go('all'),state:()=>({busy:cloud.busy,ready:cloud.ready,error:cloud.lastError,time:cloud.lastSync}),defaults:()=>preferences,
  applyScheme:scheme=>{preferences.scheme=scheme;document.documentElement.dataset.scheme=scheme;},offline:'Ohne Anmeldung bleibt die lokale Rezeptsammlung auf diesem Gerät. Änderungen an der gemeinsamen Sammlung benötigen Internet.'});

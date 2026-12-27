@@ -21,7 +21,7 @@ Die Anmeldung erfolgt unter **Settings** mit einem bereits freigeschalteten Kont
 
 Beim App-Start wird die gemeinsame Rezeptsammlung automatisch synchronisiert. Über den **Sync-Button in der Kopfzeile** können Änderungen anderer Konten erneut geladen werden. Bei gleichzeitiger Bearbeitung desselben Rezepts gilt der zuletzt gespeicherte Stand.
 
-Das Kontokästchen oben links zeigt den **Anfangsbuchstaben des Vornamens**. Der Name stammt aus den Kontodaten oder dem eigenen GrevingFit-Profil, niemals aus der E-Mail-Adresse. Fehlt der Vorname, lässt er sich unter Settings für dieses Konto auf dem Gerät hinterlegen. Ohne Anmeldung erscheint **„?“**. Hintergrund und Schriftfarbe des Kästchens folgen dem gewählten Farbschema.
+Das Kontozeichen oben rechts zeigt den **Anfangsbuchstaben des Vornamens**. Der Name stammt aus den Kontodaten oder dem eigenen GrevingFit-Profil, niemals aus der E-Mail-Adresse. Fehlt der Vorname, lässt er sich unter Settings für dieses Konto auf dem Gerät hinterlegen. Ohne Anmeldung erscheint **„?“**. Hintergrund und Schriftfarbe des Kästchens folgen dem gewählten Farbschema.
 
 ### Farbschema auf mehreren Geräten
 
