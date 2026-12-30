@@ -1,4 +1,5 @@
 /* GrevingApp shared UI v2. Keep this file identical in all five releases. */
+@font-face{font-family:Figtree;src:url("figtree.woff2") format("woff2");font-weight:300 900;font-display:swap}
 :root[data-scheme="energy"]{--bg:#f2f6ff;--panel:#fff;--panel2:#e7efff;--line:#cad9f2;--muted:#536883;--text:#142846;--primary:#126bff;--lime:#126bff;--lime-dark:#0053d6;--accent:#f40076;--orange:#f40076;--glow:#cfe1ff;--banner-a:#dceaff;--banner-b:#f8faff;--banner-line:#aac9ff}
 :root[data-scheme="lavender"]{--bg:#f7f3ff;--panel:#fff;--panel2:#eee8ff;--line:#d9cefa;--muted:#685f82;--text:#292044;--primary:#7657ff;--lime:#7657ff;--lime-dark:#5b39dc;--accent:#ff654d;--orange:#ff654d;--glow:#e1d7ff;--banner-a:#e9e1ff;--banner-b:#fff8f6;--banner-line:#cdbdff}
 :root[data-scheme="lagoon"]{--bg:#effaf8;--panel:#fff;--panel2:#dcf3ef;--line:#bfe3dc;--muted:#4f7272;--text:#113a3c;--primary:#009b9f;--lime:#009b9f;--lime-dark:#007b80;--accent:#ff5368;--orange:#ff5368;--glow:#c4f0e9;--banner-a:#d1f2ed;--banner-b:#fff7f8;--banner-line:#99ddd3}
@@ -23,12 +24,12 @@
 :root[data-scheme="lagoon"]{--control-primary:#007C80;--control-accent:#D52B48}
 :root[data-scheme="apricot"]{--control-accent:#C74B13}
 
-:root{--blue:var(--control-primary,var(--primary));--pink:var(--control-accent,var(--accent));--green:var(--control-primary,var(--primary));--on:var(--on-primary,#fff);--on-primary:#fff;--on-accent:#fff;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+:root{--blue:var(--control-primary,var(--primary));--pink:var(--control-accent,var(--accent));--green:var(--control-primary,var(--primary));--on:var(--on-primary,#fff);--on-primary:#fff;--on-accent:#fff;font-family:Figtree,system-ui,sans-serif}
 .ux-header{display:flex!important;align-items:center!important;justify-content:initial!important;gap:16px!important;height:68px!important;min-height:68px!important;background:transparent!important;border:0!important;padding:8px 0!important;flex-wrap:nowrap!important;color:var(--text)!important}
 .ux-brand-group{display:flex;align-items:center;min-width:0}
-.ux-header .ux-brand-name{display:flex;align-items:center;min-height:44px;font:700 20px/1.2 system-ui,sans-serif!important;letter-spacing:-.6px!important;color:var(--text)!important;text-decoration:none!important;white-space:nowrap;min-width:0}
+.ux-header .ux-brand-name{display:flex;align-items:center;min-height:44px;font:700 20px/1.2 Figtree,system-ui,sans-serif!important;letter-spacing:-.6px!important;color:var(--text)!important;text-decoration:none!important;white-space:nowrap;min-width:0}
 .ux-brand-name span{color:var(--pink)}
-.ux-header .ux-avatar{position:relative;display:grid!important;place-items:center!important;flex:0 0 44px!important;width:44px!important;height:44px!important;min-height:44px!important;min-width:44px!important;margin:0!important;padding:0!important;border:0!important;border-radius:50%!important;font:700 17px/1 system-ui,sans-serif!important;background:var(--ux-tint)!important;color:var(--ux-tint-text)!important}
+.ux-header .ux-avatar{position:relative;display:grid!important;place-items:center!important;flex:0 0 44px!important;width:44px!important;height:44px!important;min-height:44px!important;min-width:44px!important;margin:0!important;padding:0!important;border:0!important;border-radius:50%!important;font:700 17px/1 Figtree,system-ui,sans-serif!important;background:var(--ux-tint)!important;color:var(--ux-tint-text)!important}
 .ux-avatar[data-sync]:not([data-sync=ready]):not([data-sync=signed-out])::after{content:"";position:absolute;right:0;bottom:0;width:12px;height:12px;border:2px solid var(--bg);border-radius:50%;background:var(--blue)}
 .ux-avatar[data-sync=error]::after,.ux-avatar[data-sync=offline]::after{background:var(--pink)!important}
 .ux-avatar[data-sync=busy]::after{animation:ux-pulse 1s ease-in-out infinite alternate}
@@ -38,12 +39,12 @@
 .ux-header .ux-icon[hidden],.ux-legacy-control{display:none!important}.ux-icon svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 /* Tab bar: inside the header on wide screens, fixed at the bottom on phones. */
 .ux-tabs{display:flex!important;gap:4px;margin:0;padding:0;background:transparent}
-.ux-tabs>a,.ux-tabs>button{display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;margin:0;padding:8px 14px;border:0;border-radius:22px;background:transparent;box-shadow:none;color:var(--muted);font:600 15px/1.2 system-ui,sans-serif;text-decoration:none;cursor:pointer}
+.ux-tabs>a,.ux-tabs>button{display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;margin:0;padding:8px 14px;border:0;border-radius:22px;background:transparent;box-shadow:none;color:var(--muted);font:600 15px/1.2 Figtree,system-ui,sans-serif;text-decoration:none;cursor:pointer}
 .ux-tabs>:is(a,button):hover{background:var(--panel2);box-shadow:none}
 .ux-tabs>:is(.active,[aria-current]){color:var(--ux-tint-text);background:var(--ux-tint)}
 .ux-tabs .menu-link-inner{display:flex;align-items:center;gap:8px;min-width:0}
 .ux-tabs svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.ux-sync-status{max-width:880px;margin:10px auto 0;color:var(--muted);font:500 12px/1.5 system-ui,sans-serif;overflow-wrap:anywhere;min-height:18px}
+.ux-sync-status{max-width:880px;margin:10px auto 0;color:var(--muted);font:500 12px/1.5 Figtree,system-ui,sans-serif;overflow-wrap:anywhere;min-height:18px}
 .ux-sync-status:is([data-state=ready],[data-state=busy]){display:none}.ux-sync-status:is([data-state=error],[data-state=offline]){color:var(--pink)}
 .ux-back{display:inline-flex;align-items:center;min-height:44px;padding:0 8px 0 0;border:0;background:transparent;color:var(--ux-tint-text);font-weight:600;grid-column:1/-1;justify-self:start}
 .ux-help-actions{display:flex;flex-wrap:wrap;gap:8px;margin-block:12px}.ux-help-actions button{min-height:48px;padding:10px 18px;border:0;border-radius:24px;background:var(--ux-tint);color:var(--ux-tint-text);font-weight:650}.ux-help-actions button[hidden]{display:none}.ux-legacy-status{display:none!important}

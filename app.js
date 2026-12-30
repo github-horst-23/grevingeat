@@ -533,7 +533,7 @@ setupUpdates({beforeUpdate: () => {
   return page !== 'editor' || confirm('Jetzt aktualisieren? Ungespeicherte Eingaben im Rezeptformular gehen dabei verloren.');
 }});
 
-const grevingInterface=window.GrevingUX?.mount({app:'eat',name:'GrevingEat',version:'UX 3',url:cloud.config.url,key:cloud.config.publishableKey,
+const grevingInterface=window.GrevingUX?.mount({app:'eat',name:'GrevingEat',version:'UX 4',url:cloud.config.url,key:cloud.config.publishableKey,
  profile:'#profileMark',brand:'a.brand',menu:'#appMenu',toggle:'#menuToggle',sync:'#syncBtn',install:'#install',update:'#updateApp',settings:'#settings',account:()=>cloud.account,token:()=>cloud.accessToken(),
  level:()=>{const list=listPage===startPage()?0:1;return page==='settings'?1:page==='detail'?list+1:page==='editor'?list+(editId?2:1):list;},
  back:()=>{if(page==='editor'&&editId)$('#cancel').click();else go(page==='detail'||page==='editor'?listPage:startPage());},
